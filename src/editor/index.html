@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ocypus Screen</title>
+<style>
+:root {
+  --bg: #0b0708; --panel: #140c0e; --panel2: #1c1114; --line: #2e1a1f; --text: #f4eaea; --dim: #a08a8e;
+  --accent: #ff2a2a; --accent2: #ff7a1a; --ok: #3ddc84; --r: 12px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, #1a0a0d, var(--bg)); }
+header h1 { margin: 0; font-size: 17px; letter-spacing: .5px; font-weight: 700; }
+header h1 span { color: var(--accent); }
+.pill { padding: 4px 10px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); color: var(--dim); font-size: 12px; }
+.pill.on { color: var(--ok); border-color: rgba(61,220,132,.35); }
+.pill.on::before { content: "●"; margin-right: 6px; }
+.spacer { flex: 1; }
+#saved { font-size: 12px; color: var(--dim); transition: opacity .3s; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: calc(100% - 53px); }
+#stage { padding: 24px; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+#screenWrap { position: relative; width: 100%; max-width: 1200px; aspect-ratio: 2 / 1; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 20px 60px rgba(0,0,0,.6), 0 0 80px rgba(255,42,42,.08); background: #000; user-select: none; }
+#screen { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#overlay { position: absolute; inset: 0; }
+.box { position: absolute; border: 1px dashed rgba(255,255,255,.0); border-radius: 6px; cursor: move; }
+#overlay:hover .box { border-color: rgba(255,255,255,.18); }
+.box.sel { border: 1.5px solid var(--accent) !important; box-shadow: 0 0 0 9999px rgba(0,0,0,.0), 0 0 18px rgba(255,42,42,.45); }
+.box .tag { position: absolute; top: -22px; left: -1px; background: var(--accent); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 5px 5px 5px 0; display: none; white-space: nowrap; }
+.box.sel .tag { display: block; }
+.box .h { position: absolute; width: 12px; height: 12px; right: -6px; bottom: -6px; background: #fff; border: 2px solid var(--accent); border-radius: 3px; cursor: nwse-resize; display: none; }
+.box.sel .h { display: block; }
+.hint { color: var(--dim); font-size: 12px; }
+aside { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; gap: 4px; padding: 10px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; padding: 9px 0; border: 0; border-radius: 9px; background: transparent; color: var(--dim); cursor: pointer; font-weight: 600; }
+.tabs button.act { background: var(--panel2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.pane { display: none; padding: 16px; overflow: auto; flex: 1; }
+.pane.act { display: block; }
+h3 { margin: 18px 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); font-weight: 700; }
+h3:first-child { margin-top: 0; }
+.seg { display: flex; background: var(--panel2); border-radius: 10px; padding: 3px; border: 1px solid var(--line); }
+.seg button { flex: 1; border: 0; background: transparent; padding: 8px; border-radius: 8px; cursor: pointer; color: var(--dim); font-weight: 600; }
+.seg button.act { background: var(--accent); color: #fff; }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.preset { border: 1.5px solid var(--line); border-radius: 10px; padding: 0; overflow: hidden; cursor: pointer; background: var(--panel2); text-align: left; }
+.preset .sw { height: 34px; }
+.preset .nm { padding: 6px 8px; font-size: 12px; font-weight: 600; }
+.preset.act { border-color: var(--accent); }
+.row { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 10px; margin: 8px 0; }
+.row label { color: var(--dim); font-size: 13px; }
+.row input[type=text], .row input[type=number], .row select, .row textarea { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; outline: none; }
+.row input:focus, .row select:focus, .row textarea:focus { border-color: var(--accent); }
+.row input[type=range] { width: 100%; accent-color: var(--accent); }
+.color { display: flex; gap: 8px; align-items: center; }
+.color input[type=color] { width: 38px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); padding: 2px; cursor: pointer; }
+.color button { border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 12px; }
+.btn { border: 1px solid var(--line); background: var(--panel2); border-radius: 9px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.danger:hover { border-color: #ff4d4d; color: #ff6b6b; }
+.adds { display: flex; flex-wrap: wrap; gap: 6px; }
+.adds .btn { padding: 6px 10px; font-size: 12px; }
+.wlist { display: flex; flex-direction: column; gap: 4px; }
+.witem { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; background: var(--panel2); border: 1px solid transparent; cursor: pointer; }
+.witem.act { border-color: var(--accent); }
+.witem .ty { font-size: 11px; color: var(--dim); background: var(--bg); padding: 1px 6px; border-radius: 5px; }
+.witem .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.witem .eye { border: 0; background: none; cursor: pointer; color: var(--dim); }
+#drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; color: var(--dim); cursor: pointer; transition: .2s; }
+#drop.over, #drop:hover { border-color: var(--accent); color: var(--text); background: rgba(255,42,42,.05); }
+#progress { height: 4px; background: var(--accent); width: 0; border-radius: 2px; transition: width .2s; margin-top: 8px; }
+.lib { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+.mi { position: relative; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--line); cursor: pointer; background: #000; aspect-ratio: 2/1; }
+.mi img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .85; }
+.mi.act { border-color: var(--accent); box-shadow: 0 0 14px rgba(255,42,42,.4); }
+.mi .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; background: linear-gradient(transparent, rgba(0,0,0,.85)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mi .x { position: absolute; top: 4px; right: 4px; border: 0; background: rgba(0,0,0,.7); color: #fff; border-radius: 6px; width: 22px; height: 22px; cursor: pointer; display: none; }
+.mi:hover .x { display: block; }
+.series { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chips span { font-size: 11px; background: var(--bg); border: 1px solid var(--line); padding: 2px 6px; border-radius: 6px; cursor: pointer; font-family: Consolas, monospace; }
+.chips span:hover { border-color: var(--accent); }
+.empty { color: var(--dim); padding: 10px 0; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } aside { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>OCYPUS <span>SCREEN</span></h1>
+  <span id="dev" class="pill">Display getrennt</span>
+  <span id="fps" class="pill">– FPS</span>
+  <div class="spacer"></div>
+  <span id="saved"></span>
+</header>
+<main>
+  <section id="stage">
+    <div id="screenWrap">
+      <img id="screen" src="/stream" alt="Live-Vorschau">
+      <div id="overlay"></div>
+    </div>
+    <div class="hint">Live-Vorschau, genau so wie auf dem Display. Kacheln anklicken, ziehen und an der Ecke skalieren. Pfeiltasten verschieben (Shift = 10 px), Entf löscht. Alles wird sofort gespeichert.</div>
+  </section>
+  <aside>
+    <div class="tabs">
+      <button data-tab="design" class="act">Design</button>
+      <button data-tab="media">Medien</button>
+      <button data-tab="widgets">Kacheln</button>
+    </div>
+    <div class="pane act" id="tab-design"></div>
+    <div class="pane" id="tab-media"></div>
+    <div class="pane" id="tab-widgets"></div>
+  </aside>
+</main>
+<script>
+const W = 960, H = 480;
+let S = null;            // server state
+let cfg = null;          // working config
+let sel = null;          // selected widget id
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+
+// ---------- save ----------
+let saveTimer;
+function save(now = false) {
+  clearTimeout(saveTimer);
+  const go = async () => {
+    $('#saved').textContent = 'Speichert…';
+    const r = await fetch('/api/config', { method: 'PUT', body: JSON.stringify(cfg) });
+    $('#saved').textContent = r.ok ? '✓ Gespeichert' : '⚠ Fehler beim Speichern';
+  };
+  now ? go() : (saveTimer = setTimeout(go, 250));
+}
+
+// ---------- form helpers ----------
+function row(label, input) { return el('div', { class: 'row' }, el('label', {}, label), input); }
+function textIn(obj, key, ph) {
+  return el('input', { type: 'text', value: obj[key] ?? '', placeholder: ph, oninput: (e) => { obj[key] = e.target.value; save(); } });
+}
+function numIn(obj, key, ph, after) {
+  return el('input', { type: 'number', value: obj[key] ?? '', placeholder: ph, oninput: (e) => {
+    const v = e.target.value; if (v === '') delete obj[key]; else obj[key] = Number(v); save(); after?.(); } });
+}
+function rangeIn(obj, key, min, max, step, def) {
+  const out = el('span', { class: 'hint' }, String(obj[key] ?? def));
+  const r = el('input', { type: 'range', min, max, step, value: obj[key] ?? def, oninput: (e) => { obj[key] = Number(e.target.value); out.textContent = e.target.value; save(); } });
+  return el('div', { class: 'color' }, r, out);
+}
+function selectIn(obj, key, options, def, after) {
+  const s = el('select', { onchange: (e) => { obj[key] = e.target.value; save(); after?.(); } },
+    options.map(([v, l]) => el('option', { value: v, selected: (obj[key] ?? def) === v }, l)));
+  return s;
+}
+function toHex(c) {
+  if (!c) return '#ffffff';
+  if (/^#[0-9a-f]{6}$/i.test(c)) return c;
+  const m = String(c).match(/\d+/g);
+  return m ? '#' + m.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('') : '#ffffff';
+}
+function colorIn(obj, key, fallback) {
+  const inp = el('input', { type: 'color', value: toHex(obj[key] || fallback), oninput: (e) => { obj[key] = e.target.value; save(); } });
+  const reset = el('button', { title: 'Zurücksetzen', onclick: () => { delete obj[key]; inp.value = toHex(fallback); save(); } }, 'Standard');
+  return el('div', { class: 'color' }, inp, reset);
+}
+function metricIn(obj, key, after) {
+  const known = Object.entries(S.catalog).map(([k, v]) => [k, `${v.label}${v.needs ? ' (' + v.needs + ')' : ''}`]);
+  const extra = Object.keys(S.metrics).filter((k) => !S.catalog[k] && typeof S.metrics[k] === 'number').map((k) => [k, k]);
+  return selectIn(obj, key, [['', '– keine –'], ...known, ...extra], '', after);
+}
+function boolIn(obj, key, def = false) {
+  return el('input', { type: 'checkbox', checked: obj[key] ?? def, onchange: (e) => { obj[key] = e.target.checked; save(); } });
+}
+const theme = () => ({ ...(S.presets[cfg.theme?.preset] ?? S.presets.crimson), ...(cfg.theme ?? {}) });
+
+// ---------- design tab ----------
+const BG_NAMES = { embers: 'Glut & Funken', slash: 'Klingen-Schnitte', aurora: 'Aurora', particles: 'Partikel-Netz', grid: 'Retro-Grid', waves: 'Wellen', solid: 'Einfarbig' };
+function renderDesign() {
+  const p = $('#tab-design'); p.innerHTML = '';
+  cfg.theme ??= {};
+  p.append(el('h3', {}, 'Anzeige'));
+  const seg = el('div', { class: 'seg' },
+    [['dashboard', 'Dashboard'], ['media', 'Nur Medien']].map(([v, l]) =>
+      el('button', { class: (cfg.mode ?? 'dashboard') === v ? 'act' : '', onclick: () => { cfg.mode = v; save(); renderAll(); } }, l)));
+  p.append(seg);
+  p.append(row('Helligkeit', rangeIn(cfg, 'brightness', 0, 100, 1, 80)));
+  p.append(row('FPS', rangeIn(cfg, 'fps', 5, 25, 1, 20)));
+  p.append(row('Drehen', selectIn(cfg, 'rotate', [['0', '0°'], ['180', '180°']], String(cfg.rotate ?? 0), () => { cfg.rotate = Number(cfg.rotate); save(); })));
+
+  p.append(el('h3', {}, 'Theme'));
+  const grid = el('div', { class: 'presets' });
+  for (const [id, pr] of Object.entries(S.presets)) {
+    const sw = el('div', { class: 'sw', style: `background: radial-gradient(circle at 30% 120%, ${pr.colors[0]}aa, transparent 60%), linear-gradient(135deg, ${pr.base}, ${pr.colors[1] ?? pr.base}55); box-shadow: inset 0 -3px 0 ${pr.accent}` });
+    grid.append(el('button', { class: 'preset' + ((cfg.theme.preset ?? 'crimson') === id ? ' act' : ''), onclick: () => {
+      cfg.theme = { preset: id }; save(); renderAll(); } }, sw, el('div', { class: 'nm' }, pr.name)));
+  }
+  p.append(grid);
+
+  const th = theme();
+  p.append(el('h3', {}, 'Farben'));
+  const pr = S.presets[cfg.theme.preset ?? 'crimson'] ?? S.presets.crimson;
+  p.append(row('Akzent', colorIn(cfg.theme, 'accent', pr.accent)));
+  p.append(row('Akzent 2', colorIn(cfg.theme, 'accent2', pr.accent2)));
+  p.append(row('Hintergrund', colorIn(cfg.theme, 'base', pr.base)));
+  p.append(row('Text', colorIn(cfg.theme, 'text', pr.text)));
+  const colors = cfg.theme.colors ?? [...pr.colors];
+  const effRow = el('div', { class: 'color' }, colors.map((c, i) => el('input', { type: 'color', value: toHex(c), oninput: (e) => {
+    cfg.theme.colors = [...(cfg.theme.colors ?? pr.colors)]; cfg.theme.colors[i] = e.target.value; save(); } })));
+  p.append(row('Effektfarben', effRow));
+
+  p.append(el('h3', {}, 'Animation'));
+  p.append(row('Hintergrund', selectIn(cfg.theme, 'background', S.backgrounds.map((b) => [b, BG_NAMES[b] ?? b]), th.background)));
+  p.append(row('Tempo', rangeIn(cfg.theme, 'speed', 0, 3, 0.1, th.speed ?? 1)));
+  p.append(row('Partikel', rangeIn(cfg.theme, 'particles', 0, 200, 5, th.particles ?? 90)));
+  p.append(row('Kachel-Deckkraft', rangeIn(cfg.theme, '_panelAlpha', 0, 1, 0.05, 0.55)));
+  p.lastChild.querySelector('input').addEventListener('input', (e) => {
+    const [r, g, b] = (toHex(th.panelFill?.startsWith('#') ? th.panelFill : '#0c0204').match(/\w\w/g) || []).map((h) => parseInt(h, 16));
+    cfg.theme.panelFill = `rgba(${r ?? 12},${g ?? 2},${b ?? 4},${e.target.value})`; save();
+  });
+  p.append(row('Ecken-Radius', rangeIn(cfg.theme, 'radius', 0, 40, 1, th.radius ?? 16)));
+  p.append(row('Schrift', selectIn(cfg.theme, 'font', [['Bahnschrift', 'Bahnschrift'], ['Segoe UI', 'Segoe UI'], ['Consolas', 'Consolas'], ['Impact', 'Impact'], ['Arial Black', 'Arial Black']], th.font)));
+}
+
+// ---------- media tab ----------
+const FX_NAMES = { none: 'Kein Effekt', embers: 'Glut & Funken', slash: 'Klingen-Schnitte' };
+function renderMedia() {
+  const p = $('#tab-media'); p.innerHTML = '';
+  cfg.media ??= {};
+  p.append(el('h3', {}, 'Hochladen'));
+  const input = el('input', { type: 'file', accept: 'video/*,image/gif,image/webp,image/png,image/jpeg', multiple: true, style: 'display:none', onchange: (e) => upload(e.target.files) });
+  const drop = el('div', { id: 'drop', onclick: () => input.click() },
+    el('div', { style: 'font-size:26px' }, '⬆'), el('div', {}, 'Video, GIF oder Bild hierher ziehen'), el('div', { class: 'hint' }, 'MP4, WebM, MOV, GIF, WebP, PNG, JPG · bis 300 MB'));
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); upload(e.dataTransfer.files); });
+  p.append(drop, input, el('div', { id: 'progress' }));
+
+  p.append(el('h3', {}, 'Bibliothek'));
+  const lib = el('div', { class: 'lib' });
+  lib.append(el('div', { class: 'mi' + (!cfg.media.file ? ' act' : ''), onclick: () => { cfg.media.file = ''; save(); renderMedia(); } },
+    el('div', { style: 'display:grid;place-items:center;height:100%;color:var(--dim)' }, 'Keins (Animation)')));
+  for (const m of S.media) {
+    lib.append(el('div', { class: 'mi' + (cfg.media.file === m.name ? ' act' : ''), onclick: () => { cfg.media.file = m.name; save(); renderMedia(); } },
+      el('img', { src: '/api/thumb/' + encodeURIComponent(m.name) + '?v=' + m.mtime, loading: 'lazy' }),
+      el('div', { class: 'nm' }, m.name),
+      el('button', { class: 'x', title: 'Löschen', onclick: async (e) => {
+        e.stopPropagation();
+        if (!confirm(`„${m.name}“ löschen?`)) return;
+        const r = await fetch('/api/media/' + encodeURIComponent(m.name), { method: 'DELETE' });
+        S.media = (await r.json()).media;
+        if (cfg.media.file === m.name) { cfg.media.file = ''; save(); }
+        renderMedia();
+      } }, '✕')));
+  }
+  if (!S.media.length) lib.append(el('div', { class: 'empty' }, 'Noch nichts hochgeladen.'));
+  p.append(lib);
+
+  p.append(el('h3', {}, 'Wiedergabe'));
+  const seg = el('div', { class: 'seg' },
+    [['dashboard', 'Hinter den Daten'], ['media', 'Vollbild']].map(([v, l]) =>
+      el('button', { class: (cfg.mode ?? 'dashboard') === v ? 'act' : '', onclick: () => { cfg.mode = v; save(); renderAll(); } }, l)));
+  p.append(seg);
+  p.append(row('Einpassen', selectIn(cfg.media, 'fit', [['cover', 'Füllen (zuschneiden)'], ['contain', 'Ganz zeigen'], ['stretch', 'Strecken']], 'cover')));
+  p.append(row('Abdunkeln', rangeIn(cfg.media, (cfg.mode ?? 'dashboard') === 'media' ? 'dimFull' : 'dim', 0, 0.9, 0.05, (cfg.mode ?? 'dashboard') === 'media' ? 0 : 0.35)));
+  p.append(row('Tempo', rangeIn(cfg.media, 'speed', 0.25, 3, 0.25, 1)));
+  p.append(row('Effekt darüber', selectIn(cfg.media, 'effect', Object.entries(FX_NAMES), 'none')));
+}
+
+async function upload(files) {
+  const bar = $('#progress');
+  for (const f of files) {
+    await new Promise((resolve) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', '/api/media?name=' + encodeURIComponent(f.name));
+      x.upload.onprogress = (e) => { bar.style.width = (100 * e.loaded / e.total) + '%'; };
+      x.onload = () => {
+        try {
+          const r = JSON.parse(x.responseText);
+          if (r.error) alert(r.error);
+          else { S.media = r.media; cfg.media ??= {}; cfg.media.file = r.name; save(); }
+        } catch { alert('Upload fehlgeschlagen'); }
+        resolve();
+      };
+      x.onerror = () => { alert('Upload fehlgeschlagen'); resolve(); };
+      x.send(f);
+    });
+  }
+  bar.style.width = '0';
+  renderMedia();
+}
+
+// ---------- widgets tab ----------
+const TYPES = {
+  ring: 'Rundinstrument', bar: 'Balken', graph: 'Verlauf', text: 'Text', stat: 'Wert', claude: 'Claude Code', cores: 'CPU-Kerne',
+};
+const NEW = {
+  ring: { w: 300, h: 230, label: 'CPU', value: 'cpu.load', unit: '%', warn: 80, crit: 95 },
+  bar: { w: 300, h: 70, label: 'RAM', value: 'ram.load', text: '{ram.load|0} %' },
+  graph: { w: 470, h: 150, label: 'Verlauf', max: 100, points: 90, series: [{ value: 'cpu.load', label: 'CPU', unit: '%' }] },
+  text: { w: 300, h: 40, text: '{time}', size: 28, weight: '700' },
+  stat: { w: 200, h: 80, label: 'Download', value: 'net.down', unit: ' MB/s', decimals: 1 },
+  claude: { w: 444, h: 150, label: 'Claude Code' },
+  cores: { w: 300, h: 70, label: 'CPU-Kerne', warn: 85 },
+};
+function wName(w) { return w.label || (w.text && w.text.slice(0, 24)) || TYPES[w.type]; }
+function ensureIds() { cfg.widgets.forEach((w, i) => { w.id ??= w.type + '-' + i + '-' + Math.random().toString(36).slice(2, 6); }); }
+
+function renderWidgets() {
+  const p = $('#tab-widgets'); p.innerHTML = '';
+  p.append(el('h3', {}, 'Hinzufügen'));
+  p.append(el('div', { class: 'adds' }, Object.entries(TYPES).map(([t, l]) => el('button', { class: 'btn', onclick: () => {
+    const w = { id: t + '-' + Date.now().toString(36), type: t, x: 330, y: 125, ...structuredClone(NEW[t]) };
+    w.x = Math.round((W - w.w) / 2); w.y = Math.round((H - w.h) / 2);
+    cfg.widgets.push(w); sel = w.id; save(); renderAll();
+  } }, '+ ' + l))));
+  if ((cfg.mode ?? 'dashboard') === 'media') p.append(el('div', { class: 'hint', style: 'margin-top:8px' }, 'Hinweis: Im Modus „Nur Medien“ sind die Kacheln ausgeblendet.'));
+
+  p.append(el('h3', {}, 'Kacheln'));
+  const list = el('div', { class: 'wlist' });
+  for (const w of [...cfg.widgets].reverse()) {
+    list.append(el('div', { class: 'witem' + (w.id === sel ? ' act' : ''), onclick: () => { sel = w.id; renderAll(); } },
+      el('span', { class: 'ty' }, TYPES[w.type] ?? w.type),
+      el('span', { class: 'nm', style: w.hidden ? 'opacity:.4' : '' }, wName(w)),
+      el('button', { class: 'eye', title: 'Ein-/ausblenden', onclick: (e) => { e.stopPropagation(); w.hidden = !w.hidden; save(); renderAll(); } }, w.hidden ? '◌' : '◉')));
+  }
+  p.append(list);
+
+  const w = cfg.widgets.find((x) => x.id === sel);
+  if (!w) { p.append(el('div', { class: 'empty' }, 'Kachel in der Vorschau oder Liste anklicken, um sie zu bearbeiten.')); return; }
+  p.append(el('h3', {}, 'Bearbeiten: ' + (TYPES[w.type] ?? w.type)));
+  const th = theme();
+  const pos = el('div', { class: 'color' }, ...['x', 'y', 'w', 'h'].map((k) => {
+    const i = numIn(w, k, k, renderOverlay); i.style.width = '25%'; i.title = k; return i;
+  }));
+  p.append(row('Position / Größe', pos));
+  if (w.type !== 'text') p.append(row('Titel', textIn(w, 'label')));
+  if (['ring', 'bar', 'stat'].includes(w.type)) {
+    p.append(row('Wert', metricIn(w, 'value', () => {
+      const c = S.catalog[w.value]; if (c && w.type !== 'stat') { w.max = c.max; } save(); renderWidgets();
+    })));
+    p.append(row('Maximum', numIn(w, 'max', '100')));
+    p.append(row('Einheit', textIn(w, 'unit', '%')));
+    p.append(row('Nachkommastellen', numIn(w, 'decimals', '0')));
+  }
+  if (w.type === 'ring') {
+    p.append(row('Zweiter Wert', metricIn(w, 'sub')));
+    p.append(row('Einheit 2', textIn(w, 'subUnit', ' °C')));
+    p.append(row('Text wenn leer', textIn(w, 'subEmpty')));
+    p.append(row('Dicke', rangeIn(w, 'thickness', 4, 30, 1, 14)));
+  }
+  if (['bar', 'stat', 'text'].includes(w.type)) {
+    p.append(row(w.type === 'text' ? 'Text' : 'Anzeige-Text', textIn(w, 'text', w.type === 'text' ? '{time}' : 'leer = Wert + Einheit')));
+    p.append(el('div', { class: 'chips' }, ['{time}', '{date}', '{seconds}', '{cpu.load|0}', '{gpu.load|0}', '{ram.used|1}', '{net.down|1}', '{claude.5h|0}', '{claude.5h.reset|countdown}', '{claude.tokens5h|tokens}', '{uptime|duration}']
+      .map((c) => el('span', { title: 'Einfügen', onclick: () => { w.text = (w.text ?? '') + c; save(); renderWidgets(); } }, c))));
+  }
+  if (w.type === 'text' || w.type === 'stat') {
+    p.append(row('Schriftgröße', rangeIn(w, 'size', 10, 120, 1, w.type === 'text' ? 24 : 30)));
+  }
+  if (w.type === 'text') {
+    p.append(row('Ausrichtung', selectIn(w, 'align', [['left', 'Links'], ['center', 'Mitte'], ['right', 'Rechts']], 'left')));
+    p.append(row('Fett', selectIn(w, 'weight', [['400', 'Normal'], ['600', 'Halbfett'], ['700', 'Fett']], '600')));
+    p.append(row('Leuchten', rangeIn(w, 'glow', 0, 40, 1, 0)));
+    p.append(row('Mit Kachel', boolIn(w, 'panel', false)));
+  }
+  if (['ring', 'bar', 'cores'].includes(w.type)) {
+    p.append(row('Warnung ab', numIn(w, 'warn')));
+    p.append(row('Kritisch ab', numIn(w, 'crit')));
+  }
+  if (w.type === 'graph') {
+    p.append(row('Maximum', numIn(w, 'max', '100')));
+    p.append(row('Punkte', rangeIn(w, 'points', 20, 180, 10, 60)));
+    w.series ??= [];
+    w.series.forEach((s, i) => {
+      p.append(el('div', { class: 'series' },
+        row('Wert ' + (i + 1), metricIn(s, 'value')),
+        row('Name', textIn(s, 'label')),
+        row('Farbe', colorIn(s, 'color', th.palette?.[i] ?? th.accent)),
+        el('button', { class: 'btn danger', onclick: () => { w.series.splice(i, 1); save(); renderWidgets(); } }, 'Linie entfernen')));
+    });
+    p.append(el('button', { class: 'btn', onclick: () => { w.series.push({ value: 'gpu.load', label: 'GPU', unit: '%' }); save(); renderWidgets(); } }, '+ Linie'));
+  }
+  if (w.type !== 'graph') p.append(row('Farbe', colorIn(w, 'color', w.type === 'claude' ? th.accent2 : w.type === 'text' ? th.text : th.accent)));
+  if (['ring', 'bar'].includes(w.type)) p.append(row('Farbe 2', colorIn(w, 'color2', th.accent2)));
+  if (w.type !== 'text') p.append(row('Ohne Kachel', el('input', { type: 'checkbox', checked: w.panel === false, onchange: (e) => { if (e.target.checked) w.panel = false; else delete w.panel; save(); } })));
+
+  p.append(el('div', { class: 'adds', style: 'margin-top:14px' },
+    el('button', { class: 'btn', onclick: () => { const c = { ...structuredClone(w), id: w.type + '-' + Date.now().toString(36), x: w.x + 16, y: w.y + 16 }; cfg.widgets.push(c); sel = c.id; save(); renderAll(); } }, 'Duplizieren'),
+    el('button', { class: 'btn', onclick: () => { const i = cfg.widgets.indexOf(w); cfg.widgets.splice(i, 1); cfg.widgets.push(w); save(); renderAll(); } }, 'Nach vorne'),
+    el('button', { class: 'btn danger', onclick: () => removeSel() }, 'Löschen')));
+}
+function removeSel() {
+  const i = cfg.widgets.findIndex((x) => x.id === sel);
+  if (i < 0) return;
+  cfg.widgets.splice(i, 1); sel = null; save(); renderAll();
+}
+
+// ---------- preview overlay: select, drag, resize ----------
+function renderOverlay() {
+  const o = $('#overlay'); o.innerHTML = '';
+  if ((cfg.mode ?? 'dashboard') === 'media') return;
+  const scale = o.clientWidth / W;
+  for (const w of cfg.widgets) {
+    if (w.hidden) continue;
+    const b = el('div', { class: 'box' + (w.id === sel ? ' sel' : ''), style: `left:${w.x * scale}px;top:${w.y * scale}px;width:${w.w * scale}px;height:${(w.h ?? 40) * scale}px` },
+      el('div', { class: 'tag' }, `${wName(w)} · ${w.x},${w.y} · ${w.w}×${w.h ?? 40}`), el('div', { class: 'h' }));
+    b.addEventListener('pointerdown', (e) => startDrag(e, w, e.target.classList.contains('h')));
+    o.append(b);
+  }
+}
+function startDrag(e, w, resize) {
+  e.preventDefault(); e.stopPropagation();
+  if (sel !== w.id) { sel = w.id; renderWidgets(); }
+  const scale = $('#overlay').clientWidth / W;
+  const sx = e.clientX, sy = e.clientY, o = { x: w.x, y: w.y, w: w.w, h: w.h ?? 40 };
+  const snap = (v) => Math.round(v / 4) * 4;
+  const move = (ev) => {
+    const dx = (ev.clientX - sx) / scale, dy = (ev.clientY - sy) / scale;
+    if (resize) { w.w = Math.max(30, snap(o.w + dx)); w.h = Math.max(20, snap(o.h + dy)); }
+    else { w.x = Math.min(W - 10, Math.max(-w.w + 10, snap(o.x + dx))); w.y = Math.min(H - 10, Math.max(-o.h + 10, snap(o.y + dy))); }
+    renderOverlay(); save();
+  };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); renderWidgets(); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+  renderOverlay();
+}
+$('#overlay').addEventListener('pointerdown', () => { sel = null; renderAll(); });
+addEventListener('keydown', (e) => {
+  if (!sel || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  const w = cfg.widgets.find((x) => x.id === sel); if (!w) return;
+  const step = e.shiftKey ? 10 : 1;
+  const k = { ArrowLeft: ['x', -step], ArrowRight: ['x', step], ArrowUp: ['y', -step], ArrowDown: ['y', step] }[e.key];
+  if (k) { e.preventDefault(); w[k[0]] += k[1]; save(); renderOverlay(); }
+  if (e.key === 'Delete') removeSel();
+  if (e.key === 'Escape') { sel = null; renderAll(); }
+});
+addEventListener('resize', renderOverlay);
+
+// ---------- tabs, status ----------
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('act', x === b));
+  document.querySelectorAll('.pane').forEach((x) => x.classList.toggle('act', x.id === 'tab-' + b.dataset.tab));
+}));
+function renderAll() { renderDesign(); renderMedia(); renderWidgets(); renderOverlay(); }
+function showStatus(st) {
+  const d = $('#dev');
+  d.classList.toggle('on', !!st.connected);
+  d.textContent = st.connected ? `Display verbunden · ${st.model ?? ''} FW ${st.firmware ?? ''}` : 'Display getrennt';
+  $('#fps').textContent = (st.fps ?? '–') + ' FPS';
+}
+setInterval(async () => {
+  try { const r = await (await fetch('/api/live')).json(); S.metrics = r.metrics; showStatus(r.status); } catch { $('#dev').textContent = 'Programm läuft nicht'; $('#dev').classList.remove('on'); }
+}, 2000);
+// the MJPEG stream can stall after sleep; reconnect it when it does
+$('#screen').addEventListener('error', () => setTimeout(() => { $('#screen').src = '/stream?' + Date.now(); }, 1500));
+
+(async () => {
+  S = await (await fetch('/api/state')).json();
+  cfg = S.config;
+  cfg.widgets ??= [];
+  ensureIds();
+  showStatus(S.status);
+  renderAll();
+})();
+</script>
+</body>
+</html>

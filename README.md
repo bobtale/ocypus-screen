@@ -1,74 +1,87 @@
 # ocypus-screen
 
-Eigene Software für das **Ocypus Sigma ES55** (5,5", 960×480, USB). Sie zeigt ein animiertes Dashboard
-mit CPU-/GPU-Last, RAM, VRAM, Netzwerk, Uhrzeit und Claude-Code-Kontingent – ohne die Hersteller-App.
+Custom software for the **Ocypus Sigma ES55** USB display (5.5", 960×480). It replaces the vendor app with an
+animated, fully customizable system dashboard: CPU/GPU load, RAM, VRAM, network, clock and your Claude Code usage,
+on top of animated effects or your own videos and GIFs.
 
-Inoffizielles Projekt, nicht mit Ocypus verbunden. Enthält keinen Code und keine Dateien der Hersteller-Software.
+Unofficial project, not affiliated with Ocypus. It contains no code or files from the vendor software.
 
-## Start
+## Features
+
+- **Web editor** at `http://localhost:8090` with a live preview of exactly what the display shows
+- **Drag & drop layout**: move and resize tiles, arrow keys for fine positioning, everything saves instantly
+- **Themes**: Crimson (red/black, default), Blood Moon, Cyber, Synthwave, Ocean, Mono, plus your own colors
+- **Animated backgrounds**: embers, blade slashes, aurora, particle network, retro grid, waves
+- **Your own media**: upload MP4/WebM/MOV/GIF/WebP/PNG/JPG and play it behind the data or fullscreen,
+  with fit, dim, speed and an optional effect on top
+- **Tiles**: gauge ring, bar, history graph, text with placeholders, single value, per-core CPU, Claude Code usage
+
+## Getting started
+
+Requires Node.js 20+ on Windows.
 
 ```bash
 npm install
-node src/main.js            # Display betreiben (Strg+C beendet)
-node src/main.js --preview  # nur preview.png erzeugen, ohne Display
+npm start          # runs the display + editor
 ```
 
-## Anpassen: `config.json`
+Then open <http://localhost:8090>. `start.cmd` does both in the background (log in `ocypus-screen.log`).
+`npm run preview` renders a single `preview.png` without a display.
 
-Änderungen werden **live** übernommen, ohne Neustart.
+On first start `config.default.json` is copied to `config.json` (your personal settings, not tracked by git).
+Uploaded media is stored in `media/` (also not tracked).
 
-| Schlüssel | Bedeutung |
-|---|---|
-| `fps` | Bilder pro Sekunde (Gerät schafft ~20) |
-| `brightness` | 0–100 |
-| `rotate` | `0` oder `180` |
-| `theme.background` | `aurora`, `particles`, `grid`, `waves`, `solid` |
-| `theme.colors` | Farben der Animation |
-| `theme.speed` | Tempo der Animation |
-| `widgets` | Liste der Kacheln, jeweils mit `x`, `y`, `w`, `h` in Pixeln |
+## Data sources
 
-### Widget-Typen
+| Source | Metrics | Setup |
+|---|---|---|
+| Windows (built in) | `cpu.load`, `cpu.cores`, `ram.*`, `gpu.load`, `gpu.vram*`, `net.down`, `net.up`, `uptime` | none, no admin rights needed |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | `cpu.temp`, `cpu.power`, `cpu.clock`, `gpu.temp`, `gpu.hotspot`, `gpu.power`, `gpu.clock`, `gpu.fan`, any sensor as `lhm:<SensorId>` | run as admin, enable *Options → Remote Web Server* (port 8085) |
+| Claude Code | `claude.5h`, `claude.7d`, `claude.5h.reset`, `claude.7d.reset` | see below |
+| Claude Code session logs | `claude.tokens5h`, `claude.tokensToday` (local estimate) | none |
 
-- `ring` – Rundinstrument: `value`, `max`, `unit`, `sub` (zweiter Wert unten), `warn`, `crit`, `color`, `color2`
-- `bar` – Balken: `value`, `text`, `warn`, `crit`
-- `graph` – Verlauf: `series: [{ value, label, unit, color }]`, `points`, `max`
-- `cores` – Last je CPU-Kern
-- `claude` – 5h-/Wochen-Kontingent von Claude Code
-- `stat` – Beschriftung + großer Wert
-- `text` – freier Text mit Platzhaltern, z. B. `"{time}"`, `"{cpu.load|1} %"`, `"{claude.5h.reset|countdown}"`
+### Claude Code usage
 
-### Messwerte
-
-`cpu.load`, `cpu.cores`, `ram.load`, `ram.used`, `ram.total`, `gpu.load`, `gpu.vram`, `gpu.vram.used`,
-`gpu.vram.total`, `net.down`, `net.up` (MB/s), `uptime`, `time`, `date`, `seconds`,
-`claude.5h`, `claude.7d`, `claude.5h.reset`, `claude.7d.reset`, `claude.tokens5h`, `claude.tokensToday`.
-
-Mit [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (als Admin,
-„Remote Web Server“ an, Port 8085) zusätzlich: `cpu.temp`, `cpu.power`, `gpu.temp`, `gpu.hotspot`,
-`gpu.power`, `gpu.fan` sowie jeder Sensor als `lhm:<SensorId>`.
-
-### Claude-Code-Kontingent
-
-Claude Code gibt die Auslastung an die Statusline weiter. In `~/.claude/settings.json` eintragen:
+Claude Code passes plan usage (5-hour and weekly window) to its status line command. Add this to
+`~/.claude/settings.json`:
 
 ```json
-"statusLine": { "type": "command", "command": "node G:/SCM/ocypus-screen/scripts/statusline.js" }
+"statusLine": { "type": "command", "command": "node <path-to>/ocypus-screen/scripts/statusline.js" }
 ```
 
-Das Skript schreibt `~/.claude/ocypus-usage.json`, das Dashboard liest es. Ohne Statusline zeigt die
-Kachel nur die lokal gezählten Tokens der letzten 5 Stunden.
+The script writes `~/.claude/ocypus-usage.json`, which the dashboard reads. The status line only runs in the
+Claude Code CLI (terminal), not in the desktop app. Without it the tile falls back to locally counted tokens and
+shows how old the last known values are.
 
-## Protokoll
+## Text placeholders
 
-USB-CDC (seriell), VID `33C3` / PID `7789`, 2 000 000 Baud. Ermittelt zur Herstellung der Interoperabilität.
+`{time}`, `{time.s}`, `{date}`, `{date.full}`, `{weekday}`, `{seconds}` and any metric: `{cpu.load}`,
+`{cpu.load|1}` (1 decimal), `{claude.5h.reset|countdown}`, `{claude.tokens5h|tokens}`, `{uptime|duration}`.
 
-| Was | Bytes |
+## Protocol
+
+USB CDC serial, VID `33C3` / PID `7789`, 2,000,000 baud. Determined for the purpose of interoperability.
+
+| What | Bytes |
 |---|---|
-| Befehl | `55 AA` · Länge (u16 LE, = Daten + 7) · Befehl · Daten · Summe (u16 LE über alles davor) |
-| Antwort | gleiches Format, Daten sind JSON |
-| Reset vor Verbindung | `FF D9 FF D9`, dann `00 00 00 00` |
-| `0x06` | Geräteinfo (Modell, Firmware, Auflösung, Helligkeit) |
-| `0x03` | Helligkeit, 1 Byte 0–100 |
-| `0x11` | Live-Modus starten; alle ~1,5 s wiederholen |
-| Bild (FW > 2.8) | Länge (u32 LE) · JPEG · Summe (u16 LE über Länge + JPEG) |
-| Stopp | `FF D9 FF D9` |
+| Command | `55 AA` · length (u16 LE, = payload + 7) · command · payload · sum (u16 LE over all previous bytes) |
+| Response | same format, payload is JSON |
+| Reset before connecting | `FF D9 FF D9`, then `00 00 00 00` |
+| `0x06` | device info (model, firmware, resolution, brightness) |
+| `0x03` | brightness, 1 byte 0–100 |
+| `0x11` | start live mode; repeat about every 1.5 s |
+| Frame (FW > 2.8) | length (u32 LE) · JPEG · sum (u16 LE over length + JPEG) |
+| Stop | `FF D9 FF D9` |
+
+## Project layout
+
+```
+src/main.js            render loop, device connection, starts the editor server
+src/device.js          display driver (protocol above)
+src/server.js          local editor API + MJPEG live preview
+src/editor/index.html  editor UI
+src/media.js           video/GIF playback via ffmpeg
+src/render/            themes, backgrounds, widgets, formatting
+src/sensors/           Windows counters, LibreHardwareMonitor, Claude usage
+scripts/statusline.js  Claude Code status line bridge
+```

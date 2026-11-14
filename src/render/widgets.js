@@ -30,7 +30,7 @@ const font = (theme, size, weight = '') => `${weight} ${size}px "${theme.font}",
 function colorFor(w, v, theme) {
   if (w.crit != null && v >= w.crit) return theme.crit ?? '#ff3d5a';
   if (w.warn != null && v >= w.warn) return theme.warn ?? '#ffb020';
-  return w.color ?? theme.accent;
+  return w.color || theme.accent;
 }
 
 function label(g, text, x, y, theme, size = 18, align = 'left') {
@@ -71,7 +71,7 @@ function ring(g, w, { m, t, theme, smooth }) {
 
   if (raw != null) {
     const grad = g.createLinearGradient(cx - r, cy, cx + r, cy);
-    grad.addColorStop(0, rgba(w.color2 ?? col, 0.9));
+    grad.addColorStop(0, rgba(w.color2 || theme.accent2 || col, 0.9));
     grad.addColorStop(1, col);
     g.save();
     g.shadowColor = col;
@@ -126,7 +126,7 @@ function bar(g, w, { m, theme, smooth }) {
     g.shadowColor = col; g.shadowBlur = 12;
     roundRect(g, bx, by, Math.max(bh, bw * frac), bh, bh / 2);
     const grad = g.createLinearGradient(bx, 0, bx + bw, 0);
-    grad.addColorStop(0, rgba(w.color2 ?? col, 0.85));
+    grad.addColorStop(0, rgba(w.color2 || theme.accent2 || col, 0.85));
     grad.addColorStop(1, col);
     g.fillStyle = grad;
     g.fill();
@@ -147,9 +147,9 @@ function graph(g, w, { hist, theme }) {
     g.beginPath(); g.moveTo(gx, gy + (gh * i) / 4); g.lineTo(gx + gw, gy + (gh * i) / 4); g.stroke();
   }
   let lx = gx + gw;
-  for (const s of w.series ?? []) {
+  for (const [si, s] of (w.series ?? []).entries()) {
     const h = (hist[s.value] ?? []).slice(-n);
-    const col = s.color ?? theme.accent;
+    const col = s.color || theme.palette?.[si] || theme.accent;
     if (h.length > 1) {
       const pts = h.map((v, i) => [gx + gw * (i + (n - h.length)) / (n - 1), gy + gh - (gh * Math.min(v, max)) / max]);
       g.beginPath();
@@ -204,7 +204,7 @@ function stat(g, w, { m, theme }) {
 function claude(g, w, { m, t, theme, smooth }) {
   panel(g, w, theme);
   const pad = 18;
-  const col = w.color ?? '#d97757';
+  const col = w.color || theme.accent2 || '#d97757';
   // kleines animiertes Logo-Sternchen
   const sx = w.x + pad + 10, sy = w.y + 24;
   g.save();
@@ -219,9 +219,10 @@ function claude(g, w, { m, t, theme, smooth }) {
   label(g, w.label ?? 'Claude Code', w.x + pad + 30, w.y + 31, theme);
 
   const has = m['claude.5h'] != null || m['claude.7d'] != null;
-  if (m['claude.model']) {
+  if (m['claude.model'] || m['claude.age'] > 300) {
     g.font = font(theme, 15, '600'); g.textAlign = 'right'; g.fillStyle = theme.dim ?? '#aaa';
-    g.fillText(m['claude.model'], w.x + w.w - pad, w.y + 30);
+    const age = m['claude.age'];
+    g.fillText([m['claude.model'], age > 300 ? 'Stand vor ' + fmtCountdown(Date.now() / 1000 + age) : null].filter(Boolean).join(' · '), w.x + w.w - pad, w.y + 30);
   }
   const rows = [
     ['5h-Fenster', 'claude.5h'],

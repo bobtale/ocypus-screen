@@ -34,6 +34,7 @@ export class ClaudeUsage {
       }
       if (u.model) out['claude.model'] = u.model;
       out['claude.updated'] = u.ts;
+      if (u.ts) out['claude.age'] = Math.max(0, Date.now() / 1000 - u.ts);
     } catch {}
 
     if (Date.now() - this.lastScan > this.scanEveryMs) {

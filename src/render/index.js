@@ -1,19 +1,8 @@
-import { createCanvas } from '@napi-rs/canvas';
-import { backgrounds } from './backgrounds.js';
+import { createCanvas, ImageData } from '@napi-rs/canvas';
+import { backgrounds, overlays } from './backgrounds.js';
 import { widgets } from './widgets.js';
 import { timeMetrics } from './format.js';
-
-export const DEFAULT_THEME = {
-  background: 'aurora',
-  base: '#05060f',
-  colors: ['#00e5ff', '#7c4dff', '#ff2e88', '#00ffa3'],
-  speed: 1,
-  accent: '#00e5ff',
-  text: '#ffffff',
-  dim: 'rgba(255,255,255,0.6)',
-  font: 'Bahnschrift',
-  radius: 16,
-};
+import { resolveTheme } from './themes.js';
 
 export class Renderer {
   constructor(W, H) {
@@ -25,15 +14,18 @@ export class Renderer {
     this.lastT = 0;
   }
 
-  frame(config, sensors, t) {
+  // mediaFrame: raw RGBA buffer (W*H*4) of the current video frame, or null
+  frame(config, sensors, t, mediaFrame = null) {
     const { g, W, H } = this;
-    const theme = { ...DEFAULT_THEME, ...(config.theme ?? {}) };
+    const theme = resolveTheme(config.theme);
+    const media = config.media ?? {};
+    const mode = config.mode ?? 'dashboard';
     const dt = Math.min(0.5, t - this.lastT);
     this.lastT = t;
     const k = 1 - Math.exp(-dt * (config.smoothing ?? 6));
     const smooth = (key, v) => {
       const cur = this.smoothVals[key];
-      const next = cur == null ? v : cur + (v - cur) * k;
+      const next = cur == null || !Number.isFinite(cur) ? v : cur + (v - cur) * k;
       this.smoothVals[key] = next;
       return next;
     };
@@ -42,12 +34,24 @@ export class Renderer {
 
     g.save();
     if (config.rotate === 180) { g.translate(W, H); g.rotate(Math.PI); }
-    (backgrounds[theme.background] ?? backgrounds.aurora)(g, W, H, t, theme, this.bgState);
-    for (const w of config.widgets ?? []) {
-      if (w.hidden) continue;
-      const fn = widgets[w.type];
-      if (!fn) continue;
-      try { g.save(); fn(g, w, ctx); } catch (e) { /* ein kaputtes Widget soll nicht alles stoppen */ } finally { g.restore(); }
+
+    if (mediaFrame && media.file) {
+      g.putImageData(new ImageData(new Uint8ClampedArray(mediaFrame.buffer, mediaFrame.byteOffset, mediaFrame.length), W, H), 0, 0);
+      const dim = mode === 'media' ? (media.dimFull ?? 0) : (media.dim ?? 0.35);
+      if (dim > 0) { g.fillStyle = `rgba(0,0,0,${dim})`; g.fillRect(0, 0, W, H); }
+      const fx = overlays[media.effect];
+      if (fx) fx(g, W, H, t, theme, this.bgState, true);
+    } else {
+      (backgrounds[theme.background] ?? backgrounds.embers)(g, W, H, t, theme, this.bgState);
+    }
+
+    if (mode !== 'media') {
+      for (const w of config.widgets ?? []) {
+        if (w.hidden) continue;
+        const fn = widgets[w.type];
+        if (!fn) continue;
+        try { g.save(); fn(g, w, ctx); } catch { /* one broken widget must not stop the rest */ } finally { g.restore(); }
+      }
     }
     g.restore();
     return this.canvas;

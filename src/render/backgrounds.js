@@ -118,4 +118,98 @@ function solid(g, W, H, t, theme) {
   g.fillRect(0, 0, W, H);
 }
 
-export const backgrounds = { aurora, grid, particles, waves, solid };
+// Rising embers over a slowly breathing glow from below.
+function embers(g, W, H, t, theme, state, overlay = false) {
+  const sp = theme.speed ?? 1;
+  if (!overlay) {
+    g.fillStyle = theme.base;
+    g.fillRect(0, 0, W, H);
+    const pulse = 0.75 + 0.25 * Math.sin(t * 0.9 * sp);
+    const glow = g.createRadialGradient(W / 2, H * 1.15, 0, W / 2, H * 1.15, H * 1.1);
+    glow.addColorStop(0, rgba(theme.colors[0], 0.55 * pulse));
+    glow.addColorStop(0.5, rgba(theme.colors[1] ?? theme.colors[0], 0.22 * pulse));
+    glow.addColorStop(1, rgba(theme.colors[0], 0));
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H);
+    const side = g.createRadialGradient(W * (0.5 + 0.4 * Math.sin(t * 0.2 * sp)), -H * 0.2, 0, W / 2, -H * 0.2, H);
+    side.addColorStop(0, rgba(theme.colors[3] ?? theme.colors[1] ?? theme.colors[0], 0.25));
+    side.addColorStop(1, rgba(theme.colors[0], 0));
+    g.fillStyle = side;
+    g.fillRect(0, 0, W, H);
+  }
+  const n = theme.particles ?? 90;
+  const spawn = (fresh) => ({
+    x: Math.random() * W,
+    y: fresh ? Math.random() * H : H + 10,
+    vy: 25 + Math.random() * 70,
+    sway: Math.random() * Math.PI * 2,
+    size: 0.8 + Math.random() * 2.6,
+    life: 0.5 + Math.random() * 0.5,
+    c: theme.colors[Math.floor(Math.random() * Math.min(3, theme.colors.length))],
+  });
+  if (!state.e || state.e.length !== n) { state.e = Array.from({ length: n }, () => spawn(true)); state.last = t; }
+  const dt = Math.min(0.1, t - (state.last ?? t)) * sp;
+  state.last = t;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < state.e.length; i++) {
+    const p = state.e[i];
+    p.y -= p.vy * dt;
+    p.x += Math.sin(t * 1.3 + p.sway) * 18 * dt;
+    if (p.y < -10) { state.e[i] = spawn(false); continue; }
+    const a = Math.min(1, (p.y / H) * 1.4) * p.life;
+    const r = p.size * (1.5 + Math.sin(t * 6 + p.sway));
+    const grd = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 4);
+    grd.addColorStop(0, rgba('#ffffff', 0.9 * a));
+    grd.addColorStop(0.25, rgba(p.c, 0.8 * a));
+    grd.addColorStop(1, rgba(p.c, 0));
+    g.fillStyle = grd;
+    g.beginPath(); g.arc(p.x, p.y, r * 4, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+
+// Dark backdrop with glowing blade slashes that cut across the screen every few seconds.
+function slash(g, W, H, t, theme, state, overlay = false) {
+  const sp = theme.speed ?? 1;
+  if (!overlay) {
+    g.fillStyle = theme.base;
+    g.fillRect(0, 0, W, H);
+    const v = g.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.7);
+    v.addColorStop(0, rgba(theme.colors[1] ?? theme.colors[0], 0.18));
+    v.addColorStop(1, rgba(theme.base, 0));
+    g.fillStyle = v;
+    g.fillRect(0, 0, W, H);
+  }
+  state.slashes ??= [];
+  state.next ??= t + 0.5;
+  if (t >= state.next) {
+    const fromLeft = Math.random() < 0.5;
+    const y1 = Math.random() * H, y2 = Math.random() * H;
+    state.slashes.push({ t0: t, x1: fromLeft ? -50 : W + 50, y1, x2: fromLeft ? W + 50 : -50, y2, c: theme.colors[Math.floor(Math.random() * theme.colors.length)] });
+    state.next = t + (1.2 + Math.random() * 2.5) / sp;
+  }
+  const DUR = 0.9;
+  state.slashes = state.slashes.filter((s) => t - s.t0 < DUR);
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.lineCap = 'round';
+  for (const s of state.slashes) {
+    const k = (t - s.t0) / DUR;
+    const head = Math.min(1, k * 3.5);
+    const tail = Math.max(0, (k - 0.15) * 1.6);
+    const fade = 1 - k;
+    const px = (u) => s.x1 + (s.x2 - s.x1) * u, py = (u) => s.y1 + (s.y2 - s.y1) * u;
+    for (const [w, a] of [[26, 0.12], [10, 0.4], [3, 1]]) {
+      g.strokeStyle = w === 3 ? rgba('#ffffff', a * fade) : rgba(s.c, a * fade);
+      g.lineWidth = w * (1 - k * 0.5);
+      g.beginPath(); g.moveTo(px(tail), py(tail)); g.lineTo(px(head), py(head)); g.stroke();
+    }
+  }
+  g.restore();
+  embers(g, W, H, t, { ...theme, particles: 35 }, (state.emb ??= {}), true);
+}
+
+export const backgrounds = { embers, slash, aurora, grid, particles, waves, solid };
+// Effects that can also be drawn on top of a video.
+export const overlays = { embers, slash };

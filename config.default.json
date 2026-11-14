@@ -1,0 +1,26 @@
+{
+  "fps": 20,
+  "brightness": 80,
+  "rotate": 0,
+  "smoothing": 6,
+  "mode": "dashboard",
+  "theme": { "preset": "crimson" },
+  "media": { "file": "", "fit": "cover", "dim": 0.35, "dimFull": 0, "speed": 1, "effect": "none" },
+  "sources": { "lhmUrl": "http://localhost:8085/data.json" },
+  "widgets": [
+    { "id": "clock", "type": "text", "x": 24, "y": 8, "w": 130, "h": 56, "text": "{time}", "size": 46, "weight": "700", "glow": 16 },
+    { "id": "date", "type": "text", "x": 160, "y": 14, "w": 300, "h": 26, "text": "{date}", "size": 18, "color": "rgba(255,255,255,0.65)" },
+    { "id": "secs", "type": "text", "x": 160, "y": 38, "w": 300, "h": 22, "text": "{seconds}s", "size": 16, "color": "rgba(255,255,255,0.4)" },
+    { "id": "net", "type": "text", "x": 500, "y": 22, "w": 436, "h": 30, "align": "right", "text": "↓ {net.down|1} MB/s   ↑ {net.up|1} MB/s", "size": 20, "color": "rgba(255,255,255,0.75)" },
+    { "id": "cpu", "type": "ring", "x": 16, "y": 72, "w": 300, "h": 230, "label": "CPU", "value": "cpu.load", "unit": "% Last",
+      "sub": "cpu.temp", "subUnit": " °C", "subEmpty": "Temp: LHM fehlt", "subWarn": 75, "subCrit": 85, "warn": 80, "crit": 95 },
+    { "id": "gpu", "type": "ring", "x": 330, "y": 72, "w": 300, "h": 230, "label": "GPU", "value": "gpu.load", "unit": "% Last",
+      "sub": "gpu.temp", "subUnit": " °C", "subEmpty": "Temp: LHM fehlt", "subWarn": 75, "subCrit": 90, "warn": 85, "crit": 98 },
+    { "id": "ram", "type": "bar", "x": 644, "y": 72, "w": 300, "h": 70, "label": "RAM", "value": "ram.load", "text": "{ram.used|1} / {ram.total|0} GB", "warn": 85, "crit": 95 },
+    { "id": "vram", "type": "bar", "x": 644, "y": 152, "w": 300, "h": 70, "label": "VRAM", "value": "gpu.vram", "text": "{gpu.vram.used|1} / {gpu.vram.total|0} GB", "warn": 85, "crit": 95 },
+    { "id": "cores", "type": "cores", "x": 644, "y": 232, "w": 300, "h": 70, "label": "CPU-Kerne", "warn": 85 },
+    { "id": "history", "type": "graph", "x": 16, "y": 316, "w": 470, "h": 150, "label": "Verlauf", "max": 100, "points": 90,
+      "series": [ { "value": "cpu.load", "label": "CPU", "unit": "%" }, { "value": "gpu.load", "label": "GPU", "unit": "%" } ] },
+    { "id": "claude", "type": "claude", "x": 500, "y": 316, "w": 444, "h": 150, "label": "Claude Code" }
+  ]
+}
