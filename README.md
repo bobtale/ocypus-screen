@@ -40,6 +40,23 @@ Uploaded media is stored in `media/` (also not tracked).
 | Claude Code | `claude.5h`, `claude.7d`, `claude.5h.reset`, `claude.7d.reset` | see below |
 | Claude Code session logs | `claude.tokens5h`, `claude.tokensToday` (local estimate) | none |
 
+### Temperatures (LibreHardwareMonitor)
+
+Windows does not expose CPU/GPU temperatures to normal programs, so a tool with a kernel driver and admin rights
+has to read them. Tools like FanControl read them too, but do not share them with other programs.
+
+1. Download `LibreHardwareMonitor.zip` from the
+   [releases](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases) and unpack it, e.g. to
+   `G:\SCM\tools\LibreHardwareMonitor`.
+2. Enable *Options → Remote Web Server* (port 8085). Optional: *Start minimized*, *Minimize to tray*.
+3. Start it with admin rights at logon (asks once for elevation):
+
+   ```powershell
+   Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','scripts\install-lhm-task.ps1','-Exe','<path>\LibreHardwareMonitor.exe'
+   ```
+
+The dashboard picks the values up automatically within a few seconds.
+
 ### Claude Code usage
 
 Claude Code passes plan usage (5-hour and weekly window) to its status line command. Add this to
@@ -50,8 +67,9 @@ Claude Code passes plan usage (5-hour and weekly window) to its status line comm
 ```
 
 The script writes `~/.claude/ocypus-usage.json`, which the dashboard reads. The status line only runs in the
-Claude Code CLI (terminal), not in the desktop app. Without it the tile falls back to locally counted tokens and
-shows how old the last known values are.
+Claude Code CLI (terminal), not in the desktop app. There, the values can be written with
+`node scripts/set-usage.js <5h%> <5h-reset> <7d%> <7d-reset> [plan]`. The tile shows how old the last known
+values are and falls back to locally counted tokens.
 
 ## Text placeholders
 

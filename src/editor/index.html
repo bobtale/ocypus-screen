@@ -479,8 +479,14 @@ function showStatus(st) {
   d.textContent = st.connected ? `Display verbunden · ${st.model ?? ''} FW ${st.firmware ?? ''}` : 'Display getrennt';
   $('#fps').textContent = (st.fps ?? '–') + ' FPS';
 }
+let serverDown = false;
 setInterval(async () => {
-  try { const r = await (await fetch('/api/live')).json(); S.metrics = r.metrics; showStatus(r.status); } catch { $('#dev').textContent = 'Programm läuft nicht'; $('#dev').classList.remove('on'); }
+  try {
+    const r = await (await fetch('/api/live')).json();
+    S.metrics = r.metrics; showStatus(r.status);
+    // after a restart of the program the old preview stream is dead: reconnect it
+    if (serverDown) { serverDown = false; $('#screen').src = '/stream?' + Date.now(); }
+  } catch { serverDown = true; $('#dev').textContent = 'Programm läuft nicht'; $('#dev').classList.remove('on'); }
 }, 2000);
 // the MJPEG stream can stall after sleep; reconnect it when it does
 $('#screen').addEventListener('error', () => setTimeout(() => { $('#screen').src = '/stream?' + Date.now(); }, 1500));

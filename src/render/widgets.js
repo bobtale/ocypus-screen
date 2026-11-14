@@ -90,11 +90,27 @@ function ring(g, w, { m, t, theme, smooth }) {
   g.fillStyle = theme.text ?? '#fff';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = font(theme, w.valueSize ?? Math.round(r * 0.62), '700');
-  g.fillText(raw == null ? '—' : fmtNum(v, w.decimals ?? 0), cx, cy - 4);
-  g.font = font(theme, 18, '600');
-  g.fillStyle = theme.dim ?? 'rgba(255,255,255,0.6)';
-  g.fillText(w.unit ?? '', cx, cy + r * 0.38);
+  // number with its unit directly behind it, centred together
+  const big = w.valueSize ?? Math.round(r * 0.62);
+  const small = Math.round(big * 0.45);
+  const numTxt = raw == null ? '—' : fmtNum(v, w.decimals ?? 0);
+  const unitTxt = raw == null ? '' : (w.unit ?? '').trim();
+  g.font = font(theme, big, '700');
+  const nw = g.measureText(numTxt).width;
+  g.font = font(theme, small, '700');
+  const uw = unitTxt ? g.measureText(unitTxt).width + 3 : 0;
+  const x0 = cx - (nw + uw) / 2;
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.font = font(theme, big, '700');
+  g.fillText(numTxt, x0, cy + big * 0.35);
+  if (unitTxt) {
+    g.font = font(theme, small, '700');
+    g.fillStyle = theme.dim ?? 'rgba(255,255,255,0.6)';
+    g.fillText(unitTxt, x0 + nw + 3, cy + big * 0.35);
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
   if (w.sub) {
     const sv = m[w.sub];
     g.font = font(theme, 22, '700');
