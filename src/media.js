@@ -1,5 +1,6 @@
 // Plays a video, GIF or image as a looping layer via ffmpeg and keeps the latest frame (raw RGBA).
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import ffmpegPath from 'ffmpeg-static';
 
 export const MEDIA_EXT = /\.(mp4|webm|mkv|mov|avi|gif|webp|png|jpe?g|bmp)$/i;
@@ -19,8 +20,18 @@ export class MediaPlayer {
     if (key === this.key) return;
     this.stop();
     this.key = key;
+    this.params = file ? [file, fit, fps, speed] : null;
     if (!file) return;
     this.start(file, fit, fps, speed);
+  }
+
+  // Plays the current media again from its first frame.
+  restart() {
+    if (!this.params) return;
+    const key = this.key;
+    this.stop();
+    this.key = key;
+    this.start(...this.params);
   }
 
   start(file, fit, fps, speed) {
@@ -68,6 +79,26 @@ export class MediaPlayer {
     this.frame = null;
     p?.kill();
   }
+}
+
+// Length of a video/GIF in seconds (null for still images or if unknown). Cached per file + mtime.
+const durations = new Map();
+export function mediaDuration(file) {
+  if (!file || /\.(png|jpe?g|bmp)$/i.test(file)) return Promise.resolve(null);
+  let key = file;
+  try { key += ':' + fs.statSync(file).mtimeMs; } catch { return Promise.resolve(null); }
+  if (durations.has(key)) return durations.get(key);
+  const p = new Promise((resolve) => {
+    const proc = spawn(ffmpegPath, ['-hide_banner', '-i', file], { windowsHide: true });
+    let err = '';
+    proc.stderr.on('data', (d) => (err += d));
+    proc.on('exit', () => {
+      const m = err.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+      resolve(m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null);
+    });
+  });
+  durations.set(key, p);
+  return p;
 }
 
 // Extracts a small JPEG thumbnail (first frame) for the editor.

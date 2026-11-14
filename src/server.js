@@ -79,7 +79,13 @@ export function startServer({ root, store, sensors, getFrame, status, port = 809
       const m = p.match(/^\/api\/media\/(.+)$/);
       if (m && req.method === 'DELETE') {
         const name = safeName(decodeURIComponent(m[1]));
-        if (name) fs.rmSync(path.join(mediaDir, name), { force: true });
+        // Windows locks files that ffmpeg is still reading; retry briefly after playback was switched away
+        for (let i = 0; name && i < 20; i++) {
+          try { fs.rmSync(path.join(mediaDir, name), { force: true }); break; } catch (e) {
+            if (i === 19) return json(res, 409, { error: 'Datei wird noch abgespielt', media: listMedia() });
+            await new Promise((r) => setTimeout(r, 150));
+          }
+        }
         thumbs.delete(name);
         return json(res, 200, { ok: true, media: listMedia() });
       }

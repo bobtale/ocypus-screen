@@ -14,6 +14,8 @@ Unofficial project, not affiliated with Ocypus. It contains no code or files fro
 - **Animated backgrounds**: embers, blade slashes, aurora, particle network, retro grid, waves
 - **Your own media**: upload MP4/WebM/MOV/GIF/WebP/PNG/JPG and play it behind the data or fullscreen,
   with fit, dim, speed and an optional effect on top
+- **Automatic switch**: show the dashboard and fade in a video/GIF fullscreen every N seconds (default: every 30 s
+  for 10 s), with adjustable crossfade
 - **Tiles**: gauge ring, bar, history graph, text with placeholders, single value, per-core CPU, Claude Code usage
 
 ## Getting started
@@ -25,8 +27,19 @@ npm install
 npm start          # runs the display + editor
 ```
 
-Then open <http://localhost:8090>. `start.cmd` does both in the background (log in `ocypus-screen.log`).
-`npm run preview` renders a single `preview.png` without a display.
+Then open <http://localhost:8090>. `start.cmd` starts it hidden in the background and opens the editor
+(log in `ocypus-screen.log`). `npm run preview` renders a single `preview.png` without a display.
+Only one instance runs at a time; a second start exits right away.
+
+### Autostart
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\autostart.ps1          # start hidden at logon
+powershell -ExecutionPolicy Bypass -File scripts\autostart.ps1 -Remove  # undo
+powershell -ExecutionPolicy Bypass -File scripts\stop.ps1               # stop the running instance
+```
+
+Autostart puts a shortcut to `scripts\run-hidden.vbs` into the Windows startup folder; no admin rights needed.
 
 On first start `config.default.json` is copied to `config.json` (your personal settings, not tracked by git).
 Uploaded media is stored in `media/` (also not tracked).

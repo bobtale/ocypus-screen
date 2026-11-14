@@ -1,5 +1,5 @@
 {
-  "fps": 20,
+  "fps": 30,
   "brightness": 80,
   "rotate": 0,
   "smoothing": 6,
@@ -17,6 +17,14 @@
   },
   "sources": {
     "lhmUrl": "http://localhost:8085/data.json"
+  },
+  "cycle": {
+    "enabled": false,
+    "every": 30,
+    "duration": 10,
+    "file": "",
+    "fade": 0.8,
+    "once": true
   },
   "widgets": [
     {

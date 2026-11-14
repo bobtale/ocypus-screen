@@ -1,6 +1,6 @@
 @echo off
-rem Starts ocypus-screen in the background and opens the editor.
+rem Starts ocypus-screen in the background (if not running yet) and opens the editor.
 cd /d "%~dp0"
-start "ocypus-screen" /min cmd /c "node src\main.js > ocypus-screen.log 2>&1"
+wscript "scripts\run-hidden.vbs"
 timeout /t 3 /nobreak > nul
 start "" http://localhost:8090

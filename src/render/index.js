@@ -15,7 +15,8 @@ export class Renderer {
   }
 
   // mediaFrame: raw RGBA buffer (W*H*4) of the current video frame, or null
-  frame(config, sensors, t, mediaFrame = null) {
+  // overlay: { frame, alpha } fullscreen media faded in on top of everything (cycle)
+  frame(config, sensors, t, mediaFrame = null, overlay = null) {
     const { g, W, H } = this;
     const theme = resolveTheme(config.theme);
     const media = config.media ?? {};
@@ -52,6 +53,13 @@ export class Renderer {
         if (!fn) continue;
         try { g.save(); fn(g, w, ctx); } catch { /* one broken widget must not stop the rest */ } finally { g.restore(); }
       }
+    }
+    if (overlay?.frame && overlay.alpha > 0) {
+      this.over ??= createCanvas(W, H);
+      this.over.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(overlay.frame.buffer, overlay.frame.byteOffset, overlay.frame.length), W, H), 0, 0);
+      g.globalAlpha = Math.min(1, overlay.alpha);
+      g.drawImage(this.over, 0, 0);
+      g.globalAlpha = 1;
     }
     g.restore();
     return this.canvas;

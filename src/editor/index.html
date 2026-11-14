@@ -195,7 +195,7 @@ function renderDesign() {
       el('button', { class: (cfg.mode ?? 'dashboard') === v ? 'act' : '', onclick: () => { cfg.mode = v; save(); renderAll(); } }, l)));
   p.append(seg);
   p.append(row('Helligkeit', rangeIn(cfg, 'brightness', 0, 100, 1, 80)));
-  p.append(row('FPS', rangeIn(cfg, 'fps', 5, 25, 1, 20)));
+  p.append(row('FPS', rangeIn(cfg, 'fps', 5, 60, 1, 30)));
   p.append(row('Drehen', selectIn(cfg, 'rotate', [['0', '0°'], ['180', '180°']], String(cfg.rotate ?? 0), () => { cfg.rotate = Number(cfg.rotate); save(); })));
 
   p.append(el('h3', {}, 'Theme'));
@@ -262,10 +262,16 @@ function renderMedia() {
       el('button', { class: 'x', title: 'Löschen', onclick: async (e) => {
         e.stopPropagation();
         if (!confirm(`„${m.name}“ löschen?`)) return;
+        // stop using it first, otherwise Windows keeps the file locked
+        let changed = false;
+        if (cfg.media.file === m.name) { cfg.media.file = ''; changed = true; }
+        if (cfg.cycle?.file === m.name) { cfg.cycle.file = ''; changed = true; }
+        if (changed) { save(true); await new Promise((r) => setTimeout(r, 400)); }
         const r = await fetch('/api/media/' + encodeURIComponent(m.name), { method: 'DELETE' });
-        S.media = (await r.json()).media;
-        if (cfg.media.file === m.name) { cfg.media.file = ''; save(); }
-        renderMedia();
+        const j = await r.json();
+        if (j.error) alert(j.error);
+        S.media = j.media;
+        renderAll();
       } }, '✕')));
   }
   if (!S.media.length) lib.append(el('div', { class: 'empty' }, 'Noch nichts hochgeladen.'));
@@ -280,6 +286,31 @@ function renderMedia() {
   p.append(row('Abdunkeln', rangeIn(cfg.media, (cfg.mode ?? 'dashboard') === 'media' ? 'dimFull' : 'dim', 0, 0.9, 0.05, (cfg.mode ?? 'dashboard') === 'media' ? 0 : 0.35)));
   p.append(row('Tempo', rangeIn(cfg.media, 'speed', 0.25, 3, 0.25, 1)));
   p.append(row('Effekt darüber', selectIn(cfg.media, 'effect', Object.entries(FX_NAMES), 'none')));
+
+  // automatic switch: dashboard <-> fullscreen media
+  cfg.cycle ??= { enabled: false, every: 30, duration: 10, file: '', fade: 0.8 };
+  const c = cfg.cycle;
+  p.append(el('h3', {}, 'Automatischer Wechsel'));
+  p.append(el('div', { class: 'hint', style: 'margin-bottom:8px' }, 'Zeigt das Dashboard und blendet regelmäßig ein Medium im Vollbild ein.'));
+  p.append(el('div', { class: 'seg' },
+    [[false, 'Aus'], [true, 'An']].map(([v, l]) =>
+      el('button', { class: !!c.enabled === v ? 'act' : '', onclick: () => {
+        c.enabled = v;
+        if (v && (cfg.mode ?? 'dashboard') === 'media') cfg.mode = 'dashboard';
+        if (v && !c.file && !cfg.media.file && S.media[0]) c.file = S.media[0].name;
+        save(); renderAll();
+      } }, l))));
+  if (c.enabled) {
+    p.append(row('Medium', selectIn(c, 'file', [['', cfg.media.file ? `wie oben (${cfg.media.file})` : '– bitte wählen –'], ...S.media.map((m) => [m.name, m.name])], '')));
+    p.append(row('Alle (Sekunden)', rangeIn(c, 'every', 5, 300, 5, 30)));
+    p.append(row('Länge', el('div', { class: 'seg' },
+      [[true, 'Einmal abspielen'], [false, 'Feste Dauer']].map(([v, l]) =>
+        el('button', { class: (c.once !== false) === v ? 'act' : '', onclick: () => { c.once = v; save(); renderMedia(); } }, l)))));
+    if (c.once === false) p.append(row('Dauer (Sekunden)', rangeIn(c, 'duration', 2, 60, 1, 10)));
+    else p.append(el('div', { class: 'hint' }, 'Startet jedes Mal am Anfang und blendet nach einem Durchlauf zurück zum Dashboard. Bei Bildern gilt die feste Dauer.'));
+    p.append(row('Überblendung', rangeIn(c, 'fade', 0, 3, 0.1, 0.8)));
+    p.append(row('Einpassen', selectIn(c, 'fit', [['', 'wie oben'], ['cover', 'Füllen (zuschneiden)'], ['contain', 'Ganz zeigen'], ['stretch', 'Strecken']], '')));
+  }
 }
 
 async function upload(files) {
