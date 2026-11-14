@@ -93,27 +93,51 @@ function ring(g, w, { m, t, theme, smooth }) {
   g.textBaseline = 'alphabetic';
 }
 
-function centerValue(g, raw, v, w, cx, cy, big, theme) {
-  g.fillStyle = theme.text ?? '#fff';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  // number with its unit directly behind it, centred together
-  const small = Math.round(big * 0.45);
+// Draws the value in the middle of a gauge. unitStyle:
+//   'inline' number + unit on one baseline, centred together
+//   'super'  number centred, small unit raised at its top right
+//   'below'  number centred, unit small underneath
+//   'none'   number only
+function centerValue(g, raw, v, w, cx, cy, big, theme, unitStyle = 'inline') {
   const numTxt = raw == null ? '—' : fmtNum(v, w.decimals ?? 0);
-  const unitTxt = raw == null ? '' : (w.unit ?? '').trim();
-  g.font = font(theme, big, '700');
-  const nw = g.measureText(numTxt).width;
-  g.font = font(theme, small, '700');
-  const uw = unitTxt ? g.measureText(unitTxt).width + 3 : 0;
-  const x0 = cx - (nw + uw) / 2;
-  g.textAlign = 'left';
+  const unitTxt = raw == null || unitStyle === 'none' ? '' : (w.unit ?? '').trim();
+  const dim = theme.dim ?? 'rgba(255,255,255,0.6)';
   g.textBaseline = 'alphabetic';
   g.font = font(theme, big, '700');
-  g.fillText(numTxt, x0, cy + big * 0.35);
-  if (unitTxt) {
+  const nw = g.measureText(numTxt).width;
+  const cap = big * 0.7; // approximate cap height of the digits
+  let base = cy + cap / 2;
+  if (unitStyle === 'below' && unitTxt) base -= big * 0.14;
+
+  if (unitStyle === 'inline' || !unitTxt) {
+    const small = Math.round(big * 0.45);
     g.font = font(theme, small, '700');
-    g.fillStyle = theme.dim ?? 'rgba(255,255,255,0.6)';
-    g.fillText(unitTxt, x0 + nw + 3, cy + big * 0.35);
+    const uw = unitTxt ? g.measureText(unitTxt).width + 3 : 0;
+    const x0 = cx - (nw + uw) / 2;
+    g.textAlign = 'left';
+    g.font = font(theme, big, '700');
+    g.fillStyle = theme.text ?? '#fff';
+    g.fillText(numTxt, x0, base);
+    if (unitTxt) {
+      g.font = font(theme, small, '700');
+      g.fillStyle = dim;
+      g.fillText(unitTxt, x0 + nw + 3, base);
+    }
+  } else {
+    g.textAlign = 'center';
+    g.fillStyle = theme.text ?? '#fff';
+    g.fillText(numTxt, cx, base);
+    g.fillStyle = dim;
+    if (unitStyle === 'super') {
+      const small = Math.round(big * 0.34);
+      g.font = font(theme, small, '700');
+      g.textAlign = 'left';
+      g.fillText(unitTxt, cx + nw / 2 + 2, base - cap + small * 0.7);
+    } else {
+      const small = Math.round(big * 0.26);
+      g.font = font(theme, small, '600');
+      g.fillText(unitTxt, cx, base + small * 1.35);
+    }
   }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -303,7 +327,7 @@ function reactor(g, w, { m, t, theme, smooth }) {
   });
   layer(core, 0, Math.min(1, I * (0.75 + 0.25 * pulse)), 'lighter', 0.94 + 0.08 * pulse * I);
 
-  centerValue(g, raw, v, w, cx, cy, w.valueSize ?? Math.round(R * 0.44), theme);
+  centerValue(g, raw, v, w, cx, cy, w.valueSize ?? Math.round(R * 0.44), theme, w.unitStyle ?? 'none');
   if (w.sub) subValue(g, w, m, cx, w.y + w.h - 20, theme);
   g.textBaseline = 'alphabetic';
 }

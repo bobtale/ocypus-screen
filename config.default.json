@@ -20,7 +20,7 @@
   },
   "cycle": {
     "enabled": false,
-    "every": 30,
+    "every": 60,
     "duration": 10,
     "file": "",
     "fade": 0.8,

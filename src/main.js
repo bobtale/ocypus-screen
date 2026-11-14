@@ -64,7 +64,7 @@ function applyMedia(cfg) {
 const cyc = { phase: 'dash', until: null, start: 0, len: 0 };
 function cycleAlpha(cfg, t) {
   const c = cfg.cycle;
-  const every = Math.max(3, c?.every ?? 30);
+  const every = Math.max(3, c?.every ?? 60);
   if (!c?.enabled || !cyclePlayer.params || (cfg.mode ?? 'dashboard') === 'media') {
     cyc.phase = 'dash'; cyc.until = t + every; return 0;
   }

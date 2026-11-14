@@ -14,7 +14,7 @@ Unofficial project, not affiliated with Ocypus. It contains no code or files fro
 - **Animated backgrounds**: embers, blade slashes, aurora, particle network, retro grid, waves
 - **Your own media**: upload MP4/WebM/MOV/GIF/WebP/PNG/JPG and play it behind the data or fullscreen,
   with fit, dim, speed and an optional effect on top
-- **Automatic switch**: show the dashboard and fade in a video/GIF fullscreen every N seconds (default: every 30 s
+- **Automatic switch**: show the dashboard and fade in a video/GIF fullscreen every N seconds (default: every 60 s
   for 10 s), with adjustable crossfade
 - **Tiles**: gauge ring, arc-reactor gauge, bar, history graph, text with placeholders, single value, per-core CPU,
   Claude Code usage

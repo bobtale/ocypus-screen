@@ -288,7 +288,7 @@ function renderMedia() {
   p.append(row('Effekt darüber', selectIn(cfg.media, 'effect', Object.entries(FX_NAMES), 'none')));
 
   // automatic switch: dashboard <-> fullscreen media
-  cfg.cycle ??= { enabled: false, every: 30, duration: 10, file: '', fade: 0.8 };
+  cfg.cycle ??= { enabled: false, every: 60, duration: 10, file: '', fade: 0.8 };
   const c = cfg.cycle;
   p.append(el('h3', {}, 'Automatischer Wechsel'));
   p.append(el('div', { class: 'hint', style: 'margin-bottom:8px' }, 'Zeigt das Dashboard und blendet regelmäßig ein Medium im Vollbild ein.'));
@@ -302,7 +302,7 @@ function renderMedia() {
       } }, l))));
   if (c.enabled) {
     p.append(row('Medium', selectIn(c, 'file', [['', cfg.media.file ? `wie oben (${cfg.media.file})` : '– bitte wählen –'], ...S.media.map((m) => [m.name, m.name])], '')));
-    p.append(row('Alle (Sekunden)', rangeIn(c, 'every', 5, 300, 5, 30)));
+    p.append(row('Alle (Sekunden)', rangeIn(c, 'every', 5, 300, 5, 60)));
     p.append(row('Länge', el('div', { class: 'seg' },
       [[true, 'Einmal abspielen'], [false, 'Feste Dauer']].map(([v, l]) =>
         el('button', { class: (c.once !== false) === v ? 'act' : '', onclick: () => { c.once = v; save(); renderMedia(); } }, l)))));
@@ -391,6 +391,8 @@ function renderWidgets() {
     })));
     p.append(row('Maximum', numIn(w, 'max', '100')));
     p.append(row('Einheit', textIn(w, 'unit', '%')));
+    if (w.type === 'reactor') p.append(row('Einheit zeigen', selectIn(w, 'unitStyle',
+      [['none', 'Nicht anzeigen'], ['super', 'Hochgestellt'], ['below', 'Darunter'], ['inline', 'Daneben']], 'none')));
     p.append(row('Nachkommastellen', numIn(w, 'decimals', '0')));
   }
   if (['ring', 'reactor'].includes(w.type)) {
