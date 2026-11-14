@@ -338,10 +338,11 @@ async function upload(files) {
 
 // ---------- widgets tab ----------
 const TYPES = {
-  ring: 'Rundinstrument', bar: 'Balken', graph: 'Verlauf', text: 'Text', stat: 'Wert', claude: 'Claude Code', cores: 'CPU-Kerne',
+  ring: 'Rundinstrument', reactor: 'Reaktor', bar: 'Balken', graph: 'Verlauf', text: 'Text', stat: 'Wert', claude: 'Claude Code', cores: 'CPU-Kerne',
 };
 const NEW = {
   ring: { w: 300, h: 230, label: 'CPU', value: 'cpu.load', unit: '%', warn: 80, crit: 95 },
+  reactor: { w: 300, h: 230, label: 'CPU', value: 'cpu.load', unit: '%', warn: 80, crit: 95 },
   bar: { w: 300, h: 70, label: 'RAM', value: 'ram.load', text: '{ram.load|0} %' },
   graph: { w: 470, h: 150, label: 'Verlauf', max: 100, points: 90, series: [{ value: 'cpu.load', label: 'CPU', unit: '%' }] },
   text: { w: 300, h: 40, text: '{time}', size: 28, weight: '700' },
@@ -384,7 +385,7 @@ function renderWidgets() {
   }));
   p.append(row('Position / Größe', pos));
   if (w.type !== 'text') p.append(row('Titel', textIn(w, 'label')));
-  if (['ring', 'bar', 'stat'].includes(w.type)) {
+  if (['ring', 'reactor', 'bar', 'stat'].includes(w.type)) {
     p.append(row('Wert', metricIn(w, 'value', () => {
       const c = S.catalog[w.value]; if (c && w.type !== 'stat') { w.max = c.max; } save(); renderWidgets();
     })));
@@ -392,11 +393,11 @@ function renderWidgets() {
     p.append(row('Einheit', textIn(w, 'unit', '%')));
     p.append(row('Nachkommastellen', numIn(w, 'decimals', '0')));
   }
-  if (w.type === 'ring') {
+  if (['ring', 'reactor'].includes(w.type)) {
     p.append(row('Zweiter Wert', metricIn(w, 'sub')));
     p.append(row('Einheit 2', textIn(w, 'subUnit', ' °C')));
     p.append(row('Text wenn leer', textIn(w, 'subEmpty')));
-    p.append(row('Dicke', rangeIn(w, 'thickness', 4, 30, 1, 14)));
+    p.append(row('Dicke', rangeIn(w, 'thickness', 4, 30, 1, w.type === 'reactor' ? 12 : 14)));
   }
   if (['bar', 'stat', 'text'].includes(w.type)) {
     p.append(row(w.type === 'text' ? 'Text' : 'Anzeige-Text', textIn(w, 'text', w.type === 'text' ? '{time}' : 'leer = Wert + Einheit')));
@@ -412,13 +413,14 @@ function renderWidgets() {
     p.append(row('Leuchten', rangeIn(w, 'glow', 0, 40, 1, 0)));
     p.append(row('Mit Kachel', boolIn(w, 'panel', false)));
   }
-  if (['ring', 'bar', 'cores'].includes(w.type)) {
+  if (['ring', 'reactor', 'bar', 'cores'].includes(w.type)) {
     p.append(row('Warnung ab', numIn(w, 'warn')));
     p.append(row('Kritisch ab', numIn(w, 'crit')));
   }
   if (w.type === 'graph') {
     p.append(row('Maximum', numIn(w, 'max', '100')));
     p.append(row('Punkte', rangeIn(w, 'points', 20, 180, 10, 60)));
+    p.append(row('Werte in Legende', boolIn(w, 'legendValues', false)));
     w.series ??= [];
     w.series.forEach((s, i) => {
       p.append(el('div', { class: 'series' },
@@ -430,7 +432,7 @@ function renderWidgets() {
     p.append(el('button', { class: 'btn', onclick: () => { w.series.push({ value: 'gpu.load', label: 'GPU', unit: '%' }); save(); renderWidgets(); } }, '+ Linie'));
   }
   if (w.type !== 'graph') p.append(row('Farbe', colorIn(w, 'color', w.type === 'claude' ? th.accent2 : w.type === 'text' ? th.text : th.accent)));
-  if (['ring', 'bar'].includes(w.type)) p.append(row('Farbe 2', colorIn(w, 'color2', th.accent2)));
+  if (['ring', 'reactor', 'bar'].includes(w.type)) p.append(row('Farbe 2', colorIn(w, 'color2', th.accent2)));
   if (w.type !== 'text') p.append(row('Ohne Kachel', el('input', { type: 'checkbox', checked: w.panel === false, onchange: (e) => { if (e.target.checked) w.panel = false; else delete w.panel; save(); } })));
 
   p.append(el('div', { class: 'adds', style: 'margin-top:14px' },

@@ -1,6 +1,6 @@
 // Animierte Hintergründe. Jeder bekommt (g, W, H, t, theme, state) und malt das ganze Bild.
 
-const hexToRgb = (h) => {
+export const hexToRgb = (h) => {
   const n = parseInt(h.replace('#', ''), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };

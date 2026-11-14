@@ -16,7 +16,8 @@ Unofficial project, not affiliated with Ocypus. It contains no code or files fro
   with fit, dim, speed and an optional effect on top
 - **Automatic switch**: show the dashboard and fade in a video/GIF fullscreen every N seconds (default: every 30 s
   for 10 s), with adjustable crossfade
-- **Tiles**: gauge ring, bar, history graph, text with placeholders, single value, per-core CPU, Claude Code usage
+- **Tiles**: gauge ring, arc-reactor gauge, bar, history graph, text with placeholders, single value, per-core CPU,
+  Claude Code usage
 
 ## Getting started
 

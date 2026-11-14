@@ -65,7 +65,7 @@
     },
     {
       "id": "cpu",
-      "type": "ring",
+      "type": "reactor",
       "x": 16,
       "y": 72,
       "w": 300,
@@ -83,7 +83,7 @@
     },
     {
       "id": "gpu",
-      "type": "ring",
+      "type": "reactor",
       "x": 330,
       "y": 72,
       "w": 300,

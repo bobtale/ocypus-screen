@@ -1,6 +1,7 @@
 // Widgets. Jedes bekommt (g, w, ctx) mit w = Widget-Konfiguration,
 // ctx = { m: Messwerte, hist: Verlauf, t: Sekunden, theme, smooth(key, value) }.
-import { rgba } from './backgrounds.js';
+import { createCanvas } from '@napi-rs/canvas';
+import { rgba, hexToRgb } from './backgrounds.js';
 import { fmtNum, fmtCountdown, fmtTokens, template } from './format.js';
 
 const TAU = Math.PI * 2;
@@ -87,11 +88,16 @@ function ring(g, w, { m, t, theme, smooth }) {
     g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, pr * 0.55, 0, TAU); g.fill();
   }
 
+  centerValue(g, raw, v, w, cx, cy, w.valueSize ?? Math.round(r * 0.62), theme);
+  if (w.sub) subValue(g, w, m, cx, w.y + w.h - 20, theme);
+  g.textBaseline = 'alphabetic';
+}
+
+function centerValue(g, raw, v, w, cx, cy, big, theme) {
   g.fillStyle = theme.text ?? '#fff';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   // number with its unit directly behind it, centred together
-  const big = w.valueSize ?? Math.round(r * 0.62);
   const small = Math.round(big * 0.45);
   const numTxt = raw == null ? '—' : fmtNum(v, w.decimals ?? 0);
   const unitTxt = raw == null ? '' : (w.unit ?? '').trim();
@@ -111,12 +117,194 @@ function ring(g, w, { m, t, theme, smooth }) {
   }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  if (w.sub) {
-    const sv = m[w.sub];
-    g.font = font(theme, 22, '700');
-    g.fillStyle = sv == null ? 'rgba(255,255,255,0.35)' : colorFor({ warn: w.subWarn, crit: w.subCrit, color: theme.text ?? '#fff' }, sv, theme);
-    g.fillText(sv == null ? (w.subEmpty ?? '') : fmtNum(sv, w.subDecimals ?? 0) + (w.subUnit ?? ''), cx, w.y + w.h - 20);
+}
+
+function subValue(g, w, m, cx, y, theme) {
+  const sv = m[w.sub];
+  g.font = font(theme, 22, '700');
+  g.fillStyle = sv == null ? 'rgba(255,255,255,0.35)' : colorFor({ warn: w.subWarn, crit: w.subCrit, color: theme.text ?? '#fff' }, sv, theme);
+  g.fillText(sv == null ? (w.subEmpty ?? '') : fmtNum(sv, w.subDecimals ?? 0) + (w.subUnit ?? ''), cx, y);
+}
+
+// cached offscreen layers, keyed by geometry and colour
+const sprites = new Map();
+function sprite(key, size, draw) {
+  let c = sprites.get(key);
+  if (!c) {
+    if (sprites.size > 48) sprites.clear();
+    c = createCanvas(size, size);
+    draw(c.getContext('2d'), size / 2);
+    sprites.set(key, c);
   }
+  return c;
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+function mix(a, b, f) {
+  if (!HEX.test(a) || !HEX.test(b)) return b;
+  const ca = hexToRgb(a), cb = hexToRgb(b);
+  const [r, gr, bl] = ca.map((x, i) => Math.round(x + (cb[i] - x) * f));
+  return `rgb(${r},${gr},${bl})`;
+}
+
+// one stroked arc per segment, starting at 12 o'clock, clockwise
+function segments(c, o, rs, n, style) {
+  const gap = Math.min(3 / rs, TAU / n / 2);
+  for (let i = 0; i < n; i++) {
+    const a0 = -Math.PI / 2 + (TAU * i) / n;
+    c.strokeStyle = style(i);
+    c.beginPath(); c.arc(o, o, rs, a0 + gap / 2, a0 + TAU / n - gap / 2); c.stroke();
+  }
+}
+
+// animation phase per widget, so speed changes never make the phase jump
+const reactorState = new Map();
+
+function reactor(g, w, { m, t, theme, smooth }) {
+  panel(g, w, theme);
+  const raw = m[w.value];
+  const v = smooth(w.value, raw ?? 0);
+  const max = w.max ?? 100;
+  // 0/0 would turn the phase accumulators into NaN for good
+  const frac = Number.isFinite(v / max) ? Math.max(0, Math.min(1, v / max)) : 0;
+  const col = colorFor(w, v, theme);
+  const col2 = w.color2 || theme.accent2 || col;
+
+  const top = w.y + 38, bottom = w.y + w.h - (w.sub ? 34 : 10);
+  const R = Math.max(20, Math.floor(Math.min(w.w / 2 - 16, (bottom - top) / 2)));
+  const cx = Math.round(w.x + w.w / 2), cy = Math.round((top + bottom) / 2);
+  const thick = Math.min(w.thickness ?? 12, Math.floor(R * 0.3)), pad = 18, S = 2 * (R + pad);
+  const rs = R - thick / 2, N = 36;
+
+  const key = w.id ?? `${w.x},${w.y}`;
+  let st = reactorState.get(key);
+  if (!st) reactorState.set(key, (st = { t, spin: 0, pulse: 0 }));
+  const dt = Math.max(0, Math.min(0.5, t - st.t));
+  st.t = t;
+  st.spin += dt * (0.25 + 0.9 * frac);
+  st.pulse += dt * TAU * (0.4 + 1.6 * frac);
+  const pulse = 0.5 + 0.5 * Math.sin(st.pulse);
+  const I = raw == null ? 0.15 : 0.35 + 0.65 * frac;
+
+  label(g, w.label ?? '', w.x + 18, w.y + 30, theme);
+
+  const layer = (sp, a, alpha = 1, op = null, k = 1) => {
+    g.save();
+    g.translate(cx, cy);
+    if (a) g.rotate(a);
+    if (k !== 1) g.scale(k, k);
+    g.globalAlpha = alpha;
+    if (op) g.globalCompositeOperation = op;
+    g.drawImage(sp, -S / 2, -S / 2);
+    g.restore();
+    g.globalAlpha = 1;
+  };
+
+  const base = sprite(`base|${R}|${thick}|${col}`, S, (c, o) => {
+    const halo = c.createRadialGradient(o, o, R, o, o, R + pad);
+    halo.addColorStop(0, rgba(col, 0.16)); halo.addColorStop(1, rgba(col, 0));
+    c.fillStyle = halo;
+    c.beginPath(); c.arc(o, o, R + pad, 0, TAU); c.arc(o, o, R, 0, TAU, true); c.fill();
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(255,255,255,0.12)';
+    c.beginPath(); c.arc(o, o, R + 4, 0, TAU); c.stroke();
+    c.lineCap = 'butt'; c.lineWidth = thick;
+    segments(c, o, rs, N, () => 'rgba(255,255,255,0.07)');
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(255,255,255,0.10)';
+    c.beginPath(); c.arc(o, o, Math.max(1, R - thick - 3), 0, TAU); c.stroke();
+    c.fillStyle = 'rgba(0,0,0,0.45)';
+    c.beginPath(); c.arc(o, o, R * 0.44, 0, TAU); c.fill();
+  });
+  g.drawImage(base, cx - S / 2, cy - S / 2);
+
+  const rays = sprite(`rays|${R}|${col}`, S, (c, o) => {
+    const grad = c.createRadialGradient(o, o, R * 0.5, o, o, R * 0.95);
+    grad.addColorStop(0, rgba(col, 0.55)); grad.addColorStop(1, rgba(col, 0));
+    c.fillStyle = grad;
+    const half = (2 * Math.PI) / 180;
+    for (let i = 0; i < 12; i++) {
+      const a = (TAU * i) / 12;
+      c.beginPath(); c.arc(o, o, R * 0.95, a - half, a + half); c.arc(o, o, R * 0.5, a + half, a - half, true); c.closePath(); c.fill();
+    }
+  });
+  layer(rays, st.spin * 0.3, 0.12 + 0.35 * I * pulse, 'lighter');
+
+  const coils = sprite(`coils|${R}|${col}`, S, (c, o) => {
+    const ri = R * 0.58, ro = R * 0.74, deg = Math.PI / 180;
+    c.fillStyle = rgba(col, 0.2);
+    c.strokeStyle = rgba(col, 0.6);
+    c.lineWidth = 1.5;
+    for (let i = 0; i < 10; i++) {
+      const a0 = i * 36 * deg, a1 = a0 + 24 * deg;
+      c.beginPath();
+      c.moveTo(o + Math.cos(a0) * ri, o + Math.sin(a0) * ri);
+      c.lineTo(o + Math.cos(a0) * ro, o + Math.sin(a0) * ro);
+      c.lineTo(o + Math.cos(a1) * ro, o + Math.sin(a1) * ro);
+      c.lineTo(o + Math.cos(a1) * ri, o + Math.sin(a1) * ri);
+      c.closePath(); c.fill(); c.stroke();
+    }
+  });
+  layer(coils, -st.spin * 1.6, 0.6 + 0.4 * I);
+
+  const ticks = sprite(`ticks|${R}|${thick}|${col}`, S, (c, o) => {
+    const r1 = Math.max(8, R - thick - 8);
+    c.strokeStyle = 'rgba(255,255,255,0.35)';
+    c.lineWidth = 1.5;
+    for (let i = 0; i < 72; i++) {
+      const a = (TAU * i) / 72, r2 = r1 - (i % 6 === 0 ? 7 : 3);
+      c.beginPath(); c.moveTo(o + Math.cos(a) * r1, o + Math.sin(a) * r1); c.lineTo(o + Math.cos(a) * r2, o + Math.sin(a) * r2); c.stroke();
+    }
+    c.strokeStyle = rgba(col, 0.5);
+    c.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const a = (TAU * i) / 3;
+      c.beginPath(); c.arc(o, o, Math.max(1, R - thick - 15), a, a + (40 * Math.PI) / 180); c.stroke();
+    }
+  });
+  layer(ticks, st.spin);
+
+  if (raw != null && frac > 0.001) {
+    const lit = sprite(`lit|${R}|${thick}|${col}|${col2}`, S, (c, o) => {
+      c.lineCap = 'butt';
+      c.save();
+      c.shadowColor = col; c.shadowBlur = 14;
+      c.lineWidth = thick;
+      segments(c, o, rs, N, (i) => mix(col2, col, i / (N - 1)));
+      c.restore();
+      c.lineWidth = thick * 0.3;
+      segments(c, o, rs, N, () => 'rgba(255,255,255,0.35)');
+    });
+    const end = -Math.PI / 2 + frac * TAU;
+    g.save();
+    g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R + pad, -Math.PI / 2, end); g.closePath(); g.clip();
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(lit, cx - S / 2, cy - S / 2);
+    g.restore();
+    // spark at the tip
+    const sx = cx + Math.cos(end) * rs, sy = cy + Math.sin(end) * rs;
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    g.beginPath(); g.arc(sx, sy, thick * 0.9, 0, TAU); g.fill();
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(sx, sy, thick * 0.35 * (0.8 + 0.2 * pulse), 0, TAU); g.fill();
+  }
+
+  const core = sprite(`core|${R}|${col}`, S, (c, o) => {
+    const bloom = c.createRadialGradient(o, o, 0, o, o, R * 0.8);
+    bloom.addColorStop(0.42 / 0.8, rgba(col, 0)); bloom.addColorStop(0.5 / 0.8, rgba(col, 0.45)); bloom.addColorStop(1, rgba(col, 0));
+    c.fillStyle = bloom;
+    c.beginPath(); c.arc(o, o, R * 0.8, 0, TAU); c.fill();
+    const grad = c.createLinearGradient(o - R * 0.5, o - R * 0.5, o + R * 0.5, o + R * 0.5);
+    grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, col);
+    c.shadowColor = col; c.shadowBlur = 20;
+    c.strokeStyle = grad;
+    c.lineWidth = R * 0.06;
+    c.beginPath(); c.arc(o, o, R * 0.5, 0, TAU); c.stroke();
+  });
+  layer(core, 0, Math.min(1, I * (0.75 + 0.25 * pulse)), 'lighter', 0.94 + 0.08 * pulse * I);
+
+  centerValue(g, raw, v, w, cx, cy, w.valueSize ?? Math.round(R * 0.44), theme);
+  if (w.sub) subValue(g, w, m, cx, w.y + w.h - 20, theme);
   g.textBaseline = 'alphabetic';
 }
 
@@ -185,10 +373,11 @@ function graph(g, w, { hist, theme }) {
       g.strokeStyle = col; g.lineWidth = 2.5; g.stroke();
       g.restore();
     }
-    // Legende oben rechts
+    // legend top right, values only with legendValues
     g.font = font(theme, 16, '700');
     g.textAlign = 'right';
-    const txt = `${s.label ?? s.value} ${fmtNum(h.at(-1), 0)}${s.unit ?? ''}`;
+    const name = s.label ?? s.value;
+    const txt = w.legendValues ? `${name} ${fmtNum(h.at(-1), 0)}${s.unit ?? ''}` : name;
     g.fillStyle = col;
     g.fillText(txt, lx, w.y + 28);
     lx -= g.measureText(txt).width + 18;
@@ -297,4 +486,4 @@ function cores(g, w, { m, theme, smooth }) {
   });
 }
 
-export const widgets = { ring, bar, graph, text, stat, claude, cores };
+export const widgets = { ring, reactor, bar, graph, text, stat, claude, cores };
