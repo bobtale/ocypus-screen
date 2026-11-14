@@ -230,6 +230,11 @@ function renderDesign() {
   });
   p.append(row('Ecken-Radius', rangeIn(cfg.theme, 'radius', 0, 40, 1, th.radius ?? 16)));
   p.append(row('Schrift', selectIn(cfg.theme, 'font', [['Bahnschrift', 'Bahnschrift'], ['Segoe UI', 'Segoe UI'], ['Consolas', 'Consolas'], ['Impact', 'Impact'], ['Arial Black', 'Arial Black']], th.font)));
+
+  p.append(el('h3', {}, 'Zurücksetzen'));
+  p.append(el('div', { class: 'adds' },
+    el('button', { class: 'btn', onclick: () => resetDefaults('layout') }, '↺ Standard-Layout'),
+    el('button', { class: 'btn', onclick: () => resetDefaults('all') }, '↺ Alles zurücksetzen')));
 }
 
 // ---------- media tab ----------
@@ -327,6 +332,9 @@ function renderWidgets() {
   if ((cfg.mode ?? 'dashboard') === 'media') p.append(el('div', { class: 'hint', style: 'margin-top:8px' }, 'Hinweis: Im Modus „Nur Medien“ sind die Kacheln ausgeblendet.'));
 
   p.append(el('h3', {}, 'Kacheln'));
+  p.append(el('div', { class: 'adds', style: 'margin-bottom:8px' },
+    el('button', { class: 'btn', onclick: () => resetDefaults('layout') }, '↺ Standard-Layout'),
+    el('button', { class: 'btn', onclick: () => resetDefaults('all') }, '↺ Alles zurücksetzen')));
   const list = el('div', { class: 'wlist' });
   for (const w of [...cfg.widgets].reverse()) {
     list.append(el('div', { class: 'witem' + (w.id === sel ? ' act' : ''), onclick: () => { sel = w.id; renderAll(); } },
@@ -398,6 +406,19 @@ function renderWidgets() {
     el('button', { class: 'btn', onclick: () => { const c = { ...structuredClone(w), id: w.type + '-' + Date.now().toString(36), x: w.x + 16, y: w.y + 16 }; cfg.widgets.push(c); sel = c.id; save(); renderAll(); } }, 'Duplizieren'),
     el('button', { class: 'btn', onclick: () => { const i = cfg.widgets.indexOf(w); cfg.widgets.splice(i, 1); cfg.widgets.push(w); save(); renderAll(); } }, 'Nach vorne'),
     el('button', { class: 'btn danger', onclick: () => removeSel() }, 'Löschen')));
+}
+async function resetDefaults(what) {
+  const msg = what === 'all'
+    ? 'Alles auf Standard zurücksetzen (Kacheln, Theme, Medien-Einstellungen)? Hochgeladene Dateien bleiben erhalten.'
+    : 'Kacheln auf das Standard-Layout zurücksetzen? Theme und Medien bleiben, wie sie sind.';
+  if (!confirm(msg)) return;
+  const def = await (await fetch('/api/default')).json();
+  if (what === 'all') cfg = def;
+  else cfg.widgets = def.widgets;
+  sel = null;
+  ensureIds();
+  save(true);
+  renderAll();
 }
 function removeSel() {
   const i = cfg.widgets.findIndex((x) => x.id === sel);

@@ -55,6 +55,9 @@ export function startServer({ root, store, sensors, getFrame, status, port = 809
           status: status(),
         });
       }
+      if (req.method === 'GET' && p === '/api/default') {
+        return json(res, 200, JSON.parse(fs.readFileSync(path.join(root, 'config.default.json'), 'utf8')));
+      }
       if (req.method === 'GET' && p === '/api/live') {
         const metrics = Object.fromEntries(Object.entries(sensors.metrics).filter(([, v]) => typeof v !== 'object'));
         return json(res, 200, { metrics, status: status() });
