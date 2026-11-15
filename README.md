@@ -35,12 +35,24 @@ Only one instance runs at a time; a second start exits right away.
 ### Autostart
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\autostart.ps1          # start hidden at logon
-powershell -ExecutionPolicy Bypass -File scripts\autostart.ps1 -Remove  # undo
+powershell -ExecutionPolicy Bypass -File scripts\autostart.ps1          # install the logon task (asks for admin once)
+powershell -ExecutionPolicy Bypass -File scripts\autostart.ps1 -Remove  # remove it
 powershell -ExecutionPolicy Bypass -File scripts\stop.ps1               # stop the running instance
 ```
 
-Autostart puts a shortcut to `scripts\run-hidden.vbs` into the Windows startup folder; no admin rights needed.
+Or elevate explicitly with a one-liner, run from the repo folder. The path must be absolute (`$PWD` is expanded
+before elevating), because the elevated PowerShell starts in `C:\Windows\System32`:
+
+```powershell
+Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$PWD\scripts\autostart.ps1"
+```
+
+The scheduled task `ocypus-screen` runs `scripts\run-hidden.vbs --autostart` right at logon (no delay like the
+startup folder); the dashboard itself runs without admin rights. Turn autostart on or off in the editor
+(*Design → System → "Beim Anmelden starten"*) or with `"autostart": false` in `config.json`; no admin rights needed
+for that. The editor also shows whether the task is installed and can install or remove it. Installing removes the old
+startup folder shortcut. The task contains the absolute path to the repo, so after moving the repo remove and install
+it again.
 
 On first start `config.default.json` is copied to `config.json` (your personal settings, not tracked by git).
 Uploaded media is stored in `media/` (also not tracked).
@@ -63,10 +75,11 @@ has to read them. Tools like FanControl read them too, but do not share them wit
    [releases](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases) and unpack it, e.g. to
    `G:\SCM\tools\LibreHardwareMonitor`.
 2. Enable *Options → Remote Web Server* (port 8085). Optional: *Start minimized*, *Minimize to tray*.
-3. Start it with admin rights at logon (asks once for elevation):
+3. Start it with admin rights at logon (asks once for elevation; run from the repo folder, `$PWD` makes the path
+   absolute because the elevated PowerShell starts in `C:\Windows\System32`):
 
    ```powershell
-   Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','scripts\install-lhm-task.ps1','-Exe','<path>\LibreHardwareMonitor.exe'
+   Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$PWD\scripts\install-lhm-task.ps1",'-Exe','<path>\LibreHardwareMonitor.exe'
    ```
 
 The dashboard picks the values up automatically within a few seconds.
@@ -111,6 +124,7 @@ USB CDC serial, VID `33C3` / PID `7789`, 2,000,000 baud. Determined for the purp
 src/main.js            render loop, device connection, starts the editor server
 src/device.js          display driver (protocol above)
 src/server.js          local editor API + MJPEG live preview
+src/autostart.js       Windows logon task status and (un)install for the editor
 src/editor/index.html  editor UI
 src/media.js           video/GIF playback via ffmpeg
 src/render/            themes, backgrounds, widgets, formatting

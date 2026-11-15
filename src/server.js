@@ -6,6 +6,7 @@ import { MEDIA_EXT, thumbnail } from './media.js';
 import { PRESETS } from './render/themes.js';
 import { backgrounds, overlays } from './render/backgrounds.js';
 import { METRICS } from './metrics.js';
+import { autostartStatus, runAutostartScript } from './autostart.js';
 
 export function startServer({ root, store, sensors, getFrame, status, port = 8090 }) {
   const mediaDir = path.join(root, 'media');
@@ -112,6 +113,19 @@ export function startServer({ root, store, sensors, getFrame, status, port = 809
         }, 66);
         req.on('close', () => clearInterval(iv));
         return;
+      }
+      if (req.method === 'GET' && p === '/api/autostart') {
+        return json(res, 200, { ...(await autostartStatus()), enabled: store.get().autostart !== false });
+      }
+      if (req.method === 'POST' && (p === '/api/autostart/install' || p === '/api/autostart/remove')) {
+        // the custom header forces a CORS preflight (never answered), so other websites cannot trigger the UAC dialog
+        if (req.headers['x-ocypus-editor'] !== '1') return json(res, 403, { error: 'forbidden' });
+        let r;
+        try { r = await runAutostartScript(root, p.endsWith('/remove')); } catch (e) {
+          if (e.message === 'busy') return json(res, 409, { error: 'busy' });
+          throw e;
+        }
+        return json(res, 200, { ok: r.code === 0, cancelled: r.code === 1223, output: r.output, ...(await autostartStatus()) });
       }
       res.writeHead(404); res.end();
     } catch (e) {

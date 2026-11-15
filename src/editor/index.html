@@ -231,10 +231,51 @@ function renderDesign() {
   p.append(row('Ecken-Radius', rangeIn(cfg.theme, 'radius', 0, 40, 1, th.radius ?? 16)));
   p.append(row('Schrift', selectIn(cfg.theme, 'font', [['Bahnschrift', 'Bahnschrift'], ['Segoe UI', 'Segoe UI'], ['Consolas', 'Consolas'], ['Impact', 'Impact'], ['Arial Black', 'Arial Black']], th.font)));
 
+  p.append(el('h3', {}, 'System'));
+  p.append(row('Beim Anmelden starten', boolIn(cfg, 'autostart', true)));
+  p.append(el('div', { id: 'autostart' }));
+  renderAutostart();
+
   p.append(el('h3', {}, 'Zurücksetzen'));
   p.append(el('div', { class: 'adds' },
     el('button', { class: 'btn', onclick: () => resetDefaults('layout') }, '↺ Standard-Layout'),
     el('button', { class: 'btn', onclick: () => resetDefaults('all') }, '↺ Alles zurücksetzen')));
+}
+
+// ---------- autostart (Windows logon task) ----------
+let autoSt = null, autoBusy = false, autoMsg = '';
+async function loadAutostart() {
+  try { autoSt = await (await fetch('/api/autostart')).json(); } catch { autoSt = null; }
+  renderAutostart();
+}
+function renderAutostart() {
+  const box = $('#autostart'); if (!box) return;
+  box.innerHTML = '';
+  if (autoSt == null) { box.append(el('div', { class: 'hint' }, 'Autostart wird geprüft…')); return; }
+  if (autoSt.installed) {
+    box.append(el('div', { class: 'hint' }, '✓ Startet beim Anmelden über die Windows-Aufgabenplanung. Der Schalter wirkt ab der nächsten Anmeldung.'));
+    box.append(el('div', { class: 'adds', style: 'margin-top:8px' },
+      el('button', { class: 'btn danger', disabled: autoBusy, onclick: () => autostartAction('remove') }, 'Aufgabe entfernen')));
+  } else {
+    box.append(el('div', { class: 'hint' }, 'Autostart ist noch nicht eingerichtet. Windows fragt dafür einmal nach Administratorrechten.'));
+    if (autoSt.legacyShortcut) box.append(el('div', { class: 'hint' }, 'Die alte Verknüpfung im Autostart-Ordner (startet verzögert) wird dabei entfernt.'));
+    box.append(el('div', { class: 'adds', style: 'margin-top:8px' },
+      el('button', { class: 'btn primary', disabled: autoBusy, onclick: () => autostartAction('install') }, 'Autostart einrichten')));
+  }
+  if (autoBusy) box.append(el('div', { class: 'hint', style: 'margin-top:6px' }, 'Bitte die Windows-Abfrage bestätigen…'));
+  else if (autoMsg) box.append(el('div', { class: 'hint', style: 'margin-top:6px' }, autoMsg));
+}
+async function autostartAction(what) {
+  if (what === 'remove' && !confirm('Autostart-Aufgabe entfernen? Das Dashboard startet dann nicht mehr beim Anmelden.')) return;
+  autoBusy = true; autoMsg = ''; renderAutostart();
+  try {
+    const r = await (await fetch('/api/autostart/' + what, { method: 'POST', headers: { 'X-Ocypus-Editor': '1' } })).json();
+    if ('installed' in r) autoSt = { installed: r.installed, legacyShortcut: r.legacyShortcut, enabled: autoSt?.enabled };
+    if (r.cancelled) autoMsg = 'Abgebrochen – keine Administratorrechte erteilt.';
+    else if (!r.ok) autoMsg = 'Fehler: ' + (r.output || r.error || '');
+  } catch (e) { autoMsg = 'Fehler: ' + e.message; }
+  autoBusy = false;
+  renderAutostart();
 }
 
 // ---------- media tab ----------
@@ -533,6 +574,7 @@ $('#screen').addEventListener('error', () => setTimeout(() => { $('#screen').src
   ensureIds();
   showStatus(S.status);
   renderAll();
+  loadAutostart();
 })();
 </script>
 </body>

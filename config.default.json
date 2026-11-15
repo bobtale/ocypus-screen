@@ -4,6 +4,7 @@
   "rotate": 0,
   "smoothing": 6,
   "mode": "dashboard",
+  "autostart": true,
   "theme": {
     "preset": "crimson"
   },

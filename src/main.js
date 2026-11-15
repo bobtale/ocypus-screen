@@ -1,6 +1,7 @@
 // ocypus-screen: renders the dashboard, sends it to the display and serves the editor.
 //   node src/main.js               run display + editor (http://localhost:8090)
 //   node src/main.js --preview     only write preview.png (no display)
+//   node src/main.js --autostart   started by the logon task; exits right away if "autostart": false
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,13 @@ const configPath = path.join(root, process.env.OCYPUS_CONFIG ?? 'config.json');
 if (!fs.existsSync(configPath)) fs.copyFileSync(path.join(root, 'config.default.json'), configPath);
 const previewOnly = process.argv.includes('--preview');
 const log = (...a) => console.log(new Date().toLocaleTimeString('en-GB'), ...a);
+
+// Started by the logon task: respect the editor switch "Beim Anmelden starten".
+if (process.argv.includes('--autostart')) {
+  let enabled = true;
+  try { enabled = JSON.parse(fs.readFileSync(configPath, 'utf8')).autostart !== false; } catch {}
+  if (!enabled) { log('Autostart is disabled in config.json (autostart: false). Exiting.'); process.exit(0); }
+}
 
 const W = 960, H = 480;
 const port = Number(process.env.OCYPUS_PORT) || 8090;
