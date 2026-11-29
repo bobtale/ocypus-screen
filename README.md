@@ -73,7 +73,7 @@ has to read them. Tools like FanControl read them too, but do not share them wit
 
 1. Download `LibreHardwareMonitor.zip` from the
    [releases](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases) and unpack it, e.g. to
-   `G:\SCM\tools\LibreHardwareMonitor`.
+   `C:\Tools\LibreHardwareMonitor`.
 2. Enable *Options → Remote Web Server* (port 8085). Optional: *Start minimized*, *Minimize to tray*.
 3. Start it with admin rights at logon (asks once for elevation; run from the repo folder, `$PWD` makes the path
    absolute because the elevated PowerShell starts in `C:\Windows\System32`):

@@ -138,7 +138,7 @@ function save(now = false) {
   clearTimeout(saveTimer);
   const go = async () => {
     $('#saved').textContent = 'Speichert…';
-    const r = await fetch('/api/config', { method: 'PUT', body: JSON.stringify(cfg) });
+    const r = await fetch('/api/config', { method: 'PUT', headers: { 'X-Ocypus-Editor': '1' }, body: JSON.stringify(cfg) });
     $('#saved').textContent = r.ok ? '✓ Gespeichert' : '⚠ Fehler beim Speichern';
   };
   now ? go() : (saveTimer = setTimeout(go, 250));
@@ -308,7 +308,7 @@ function renderMedia() {
         if (cfg.media.file === m.name) { cfg.media.file = ''; changed = true; }
         if (cfg.cycle?.file === m.name) { cfg.cycle.file = ''; changed = true; }
         if (changed) { save(true); await new Promise((r) => setTimeout(r, 400)); }
-        const r = await fetch('/api/media/' + encodeURIComponent(m.name), { method: 'DELETE' });
+        const r = await fetch('/api/media/' + encodeURIComponent(m.name), { method: 'DELETE', headers: { 'X-Ocypus-Editor': '1' } });
         const j = await r.json();
         if (j.error) alert(j.error);
         S.media = j.media;
@@ -360,6 +360,7 @@ async function upload(files) {
     await new Promise((resolve) => {
       const x = new XMLHttpRequest();
       x.open('POST', '/api/media?name=' + encodeURIComponent(f.name));
+      x.setRequestHeader('X-Ocypus-Editor', '1');
       x.upload.onprogress = (e) => { bar.style.width = (100 * e.loaded / e.total) + '%'; };
       x.onload = () => {
         try {

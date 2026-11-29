@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude-Code-Statusline: speichert die Kontingent-Daten für das Display und gibt eine kurze Zeile aus.
 // Eintrag in ~/.claude/settings.json:
-//   "statusLine": { "type": "command", "command": "node G:/SCM/ocypus-screen/scripts/statusline.js" }
+//   "statusLine": { "type": "command", "command": "node <path-to>/ocypus-screen/scripts/statusline.js" }
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

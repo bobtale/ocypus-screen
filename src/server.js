@@ -13,6 +13,7 @@ export function startServer({ root, store, sensors, getFrame, status, port = 809
   fs.mkdirSync(mediaDir, { recursive: true });
   const editorFile = path.join(root, 'src', 'editor', 'index.html');
   const thumbs = new Map();
+  const allowedHosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
 
   const safeName = (n) => {
     const b = path.basename(String(n ?? '')).replace(/[^\w.\- ()]+/g, '_').slice(0, 120);
@@ -36,6 +37,12 @@ export function startServer({ root, store, sensors, getFrame, status, port = 809
   });
 
   const server = http.createServer(async (req, res) => {
+    // Only answer requests addressed to this machine by name, so DNS rebinding cannot reach the API
+    const host = String(req.headers.host ?? '').toLowerCase();
+    if (!allowedHosts.has(host)) { res.writeHead(421); return res.end(); }
+    // Every write needs the custom header: it forces a CORS preflight (never answered), so other websites cannot
+    // change the config, upload or delete media, or trigger the UAC dialog
+    if (req.method !== 'GET' && req.headers['x-ocypus-editor'] !== '1') return json(res, 403, { error: 'forbidden' });
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
     try {
@@ -118,8 +125,6 @@ export function startServer({ root, store, sensors, getFrame, status, port = 809
         return json(res, 200, { ...(await autostartStatus()), enabled: store.get().autostart !== false });
       }
       if (req.method === 'POST' && (p === '/api/autostart/install' || p === '/api/autostart/remove')) {
-        // the custom header forces a CORS preflight (never answered), so other websites cannot trigger the UAC dialog
-        if (req.headers['x-ocypus-editor'] !== '1') return json(res, 403, { error: 'forbidden' });
         let r;
         try { r = await runAutostartScript(root, p.endsWith('/remove')); } catch (e) {
           if (e.message === 'busy') return json(res, 409, { error: 'busy' });
